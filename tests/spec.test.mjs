@@ -1,38 +1,9 @@
 /** The specification against its own grammar: every example is read, or refused, as its table says. */
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { grammarOf, parse, usesOf } from './peg.mjs';
-
-const SPEC = new URL('../spec/', import.meta.url);
-const pages = Object.fromEntries(readdirSync(SPEC).map((name) => [name, readFileSync(new URL(name, SPEC), 'utf8')]));
-const rules = grammarOf(pages['grammar.md']);
-
-/** The rows of all the tables of a page: `{ heading, cells: { column: text } }`. */
-function rowsOf(page) {
-  const rows = [];
-  let heading = '';
-  let columns = null;
-  let fenced = false;
-  for (const line of page.split('\n')) {
-    if (line.startsWith('```')) fenced = !fenced;
-    if (fenced) continue;
-    if (line.startsWith('#')) heading = line.replace(/^#+ /, '');
-    if (!line.startsWith('|')) { columns = null; continue; }
-    const cells = line.slice(1, -1).split('|').map((cell) => cell.trim());
-    if (!columns) columns = cells;
-    else if (!/^-+$/.test(cells[0])) {
-      assert.equal(cells.length, columns.length, `A row with another number of cells: ${line}`);
-      rows.push({ heading, cells: Object.fromEntries(columns.map((name, i) => [name, cells[i]])) });
-    }
-  }
-  return rows;
-}
-
-const formulasOf = (cell) => [...(cell ?? '').matchAll(/`([^`]+)`/g)].map((match) => match[1]);
-const all = Object.entries(pages).flatMap(([page, text]) => rowsOf(text).map((row) => ({ page, ...row })));
-const inColumn = (...names) => all.flatMap(({ page, heading, cells }) =>
-  names.flatMap((name) => formulasOf(cells[name]).map((formula) => ({ page, heading, formula }))));
+import { parse, usesOf } from './peg.mjs';
+import { SPEC, all, formulasOf, inColumn, pages, rules } from './tables.mjs';
 
 const reads = (formula) => {
   const { tree, far } = parse(rules, formula);

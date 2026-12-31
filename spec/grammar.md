@@ -242,7 +242,7 @@ The parenthesis of a call is glued to the name.
 Text        <- '"' ('\\' ["\\] / [^"\\])* '"' / '“' [^”]* '”' / '„' [^“”]* [“”] / '«' [^»]* '»'
 Template    <- '$"' (Inside / [^"\\{}])* '"' / '$“' (Inside / [^”\\{}])* '”'
 Inside      <- '\\' ["\\{}] / '{' _ Expression _ '}'
-Label       <- '[' !'[' !(_ [+\-(]* 'd'? [0-9]) [^\[\]\n]+ ']'
+Label       <- '[' !'[' !(_ ']') !(_ [+\-(]* 'd'? [0-9]) [^\[\]\n]+ ']'
 _           <- (Space / Comment)*
 Space       <- [ \t\r\n\u00A0]
 Comment     <- '/*' (!'*/' .)* '*/' / '//' !([ \t]* [+\-(]* [0-9]) [^\n]*
@@ -273,8 +273,8 @@ WordChar      <- [\p{L}\p{M}\p{N}_]
 EndWord       <- !WordChar
 Number        <- Loose !(',' [0-9])
 Loose         <- Digits ('.' [0-9]+)?
-Signed        <- '-'? Loose
-Whole         <- '-'? Digits
+Signed        <- Minus? Loose
+Whole         <- Minus? Digits
 Digits        <- [0-9]+
 ```
 

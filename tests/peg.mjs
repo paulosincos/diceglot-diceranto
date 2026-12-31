@@ -142,7 +142,7 @@ export function parse(rules, text, start = 'Formula') {
     memo.set(key, undefined);
     if (!rules[name]) throw new Error(`No rule named ${name}`);
     const read = run(rules[name], at);
-    const result = read && { end: read.end, found: [{ rule: name, text: text.slice(at, read.end), parts: read.found }] };
+    const result = read && { end: read.end, found: [{ rule: name, start: at, end: read.end, text: text.slice(at, read.end), parts: read.found }] };
     memo.set(key, result);
     return result;
   };

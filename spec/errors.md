@@ -13,34 +13,34 @@
 | `spaceBeforeAlias` | `4d6 kh3` `2d20kh 1` | `4d6kh3` `2d20kh1` |
 | `spaceBeforeCondition` | `3d6! >= 10` `6d10c > 7` | `3d6!>=10` for the condition, `(3d6!) >= 10` for the total, `6d10c>7` |
 | `spaceInDice` | `2 d6` `2d 6` | `2d6` |
-| `amountInParentheses` | `n d6` `1dn` | `(n)d6` `1d(n)` |
+| `amountInParentheses` | `n d6` `1dn` | `(n)d6` `1d(n)`, or `n: d6` when it is a title |
 | `valueInParentheses` | `4d6c>=n` `4d6khn` | `4d6c>=(n)` `4d6kh(n)` |
 | `aliasOnName` | `x = 3d6; x!` | `x = 3d6; (x)!` `x = 3d6; x.explode` |
 | `spaceBeforeCall` | `floor (7 / 2)` | `floor(7 / 2)` |
 | `callWithoutParentheses` | `adv 1d20` `keepHighest 4d6` | `adv(1d20)` `keepHighest(4d6)` |
-| `functionAfterDice` | `1d20 adv` `4d6 drop lowest` | `adv(1d20)` `4d6dl` |
-| `timesSign` | `2d6 x 3` `2x 1d8` | `2d6 * 3` to multiply, `2 # 1d8` to roll it twice |
+| `functionAfterDice` | `1d20 adv` `4d6 drop lowest` `4d6 keep 3` | `adv(1d20)` `4d6dl` `4d6kh3` |
+| `timesSign` | `2d6 x 3` `2x 1d8` | `2d6 * 3` `2 * 1d8` to multiply, `2 # 1d8` to roll it twice |
 | `titleWithoutColon` | `Attack 1d20 + 5` | `Attack: 1d20 + 5` |
-| `looseText` | `1d20 stealth` | `1d20 // stealth` |
+| `looseText` | `1d20 stealth` `1d6 (fire)` | `1d20 // stealth` `1d20[stealth]` `1d6[fire]` |
 | `aliasWithTwoMeanings` | `4d6d1` `4d6cs>=5` | `4d6dl1` `4d6c>=5` `4d6crit>=5` |
 | `aliasAfterCount` | `6d10c>=8!` | `6d10!c>=8` |
 | `failWithoutCount` | `4d6f1` `6d10>8f1` | `4d6c>=5f1` `6d10c>8f1` |
 | `aliasAfterLabel` | `2d6[fire]kh1` | `2d6kh1[fire]` |
-| `unknownAlias` | `4d6x6` | `4d6!6` |
-| `plusAfterNumber` | `6d10c8+` `3d6!5+` | `6d10c>=8` `3d6!>=5` |
-| `missingOperator` | `2(3)` `2damage` | `2 * 3` `2 * damage` `2 # damage` |
+| `unknownAlias` | `4d6x6` | `4d6!6` `4d6 * 6` |
+| `plusAfterNumber` | `6d10c8+` `3d6!5+` `6d10.count(8+)` | `6d10c>=8` `3d6!>=5` `6d10.count(>= 8)` |
+| `missingOperator` | `2(3)` `2damage` | `2 * (3)` `2 # (3)` `2 * damage` `2 # damage` |
 | `rangeWithMinus` | `2d6 switch { 7-9: "partial" }` `1d20 in 5-10` `d[1-6]` | `2d6 switch { 7..9: "partial" }` `1d20 in 5..10` `d[1..6]` |
-| `gluedComma` | `floor(7,5)` `[1,5]` | `floor(7.5)` `floor(7, 5)` `[1, 5]` |
+| `gluedComma` | `floor(7,5)` `[1,5]` | `floor(7.5)` `floor(7, 5)` `[1.5]` `[1, 5]` |
 | `looseComma` | `2d6r1,2` `1d20 + 5, 2d6 + 3` | `2d6r(1, 2)` `(1d20 + 5, 2d6 + 3)` |
 | `missingZero` | `.5 * 2d6` | `0.5 * 2d6` |
-| `twoComparisons` | `1 < 2 < 3` | `1 < 2 and 2 < 3` |
-| `singleEquals` | `4d6 = 14` | `4d6 == 14` |
+| `twoComparisons` | `1 < 2 < 3` `10 <= 1d20 <= 15` | `1 < 2 and 2 < 3` `1d20 in 10..15` |
+| `singleEquals` | `4d6 = 14` `explode(2d8, times = 1)` | `4d6 == 14` `explode(2d8, times: 1)` |
 | `foreignSign` | `1d6 > 2 && 1d6 > 3` `1 <> 2` `1d20 => 15` `2**3` `!(1d6 > 2)` | `1d6 > 2 and 1d6 > 3` `1 != 2` `1d20 >= 15` `2^3` `not (1d6 > 2)` |
-| `foreignWord` | `let x = 1d6; x` `x = 1d6; return x` `if (1d6 > 2) 5 else 1` | `x = 1d6; x` `1d6 > 2 ? 5 : 1` |
-| `singleQuotes` | `1d6 switch { 1: 'a', else: 'b' }` | `1d6 switch { 1: "a", else: "b" }` |
+| `foreignWord` | `let x = 1d6; x` `x = 1d6; return x` `if (1d6 > 2) 5 else 1` `7 mod 2` | `x = 1d6; x` `1d6 > 2 ? 5 : 1` `7 % 2` |
+| `singleQuotes` | `(1d6).note('hit')` | `(1d6).note("hit")` |
 | `changedVariable` | `x = 1d6; x += 2; x` `x := 1d6; x` | `x = 1d6; y = x + 2; y` `x = 1d6; x` |
 | `missingBranch` | `1d20 >= 15 ? 2d6` | `1d20 >= 15 ? 2d6 : 0` |
-| `missingSemicolon` | `a = 1d6 b = a; b` `a = 1d6, b = 2; a + b` | `a = 1d6; b = a; b` |
+| `missingSemicolon` | `a = 1d6 b = a; b` `a = 1d6, b = 2; a + b` | `a = 1d6; b = a; b` `a = 1d6; b = 2; a + b` |
 | `rollThrownAway` | `1d6; 2d6` | `(1d6, 2d6)` `a = 1d6; a + 2d6` |
 | `noResult` | `a = 1d6` | `a = 1d6; a` |
 | `reservedName` | `first = 1d6; first` `d6 = 3; d6` `d = 1d6; d + 1` | `one = 1d6; one` |
@@ -49,13 +49,13 @@
 | `labelLikeRoll` | `2d6 [1d6]` | `2d6 + 1d6` `[2d6, 1d6]` |
 | `labelBeforeValue` | `[fire] 1d6` | `1d6[fire]` |
 | `setLikeTable` | `[[2d6, 1d8], 1d10]` | `[2d6, 1d8, 1d10]` |
-| `commentLikeDivision` | `7 // 2` | `floor(7 / 2)` `7 /* 2nd attack */` |
+| `commentLikeDivision` | `7 // 2` | `floor(7 / 2)` `7 /* 2 */` |
 | `unknownEscape` | `"a \q"` | `"a \\q"` |
 | `unclosed` | `(1d6` `"a` | `(1d6)` `"a"` |
 | `unopened` | `1d20)` | `(1d20)` `1d20` |
 | `unfinished` | `2d6 +` | `2d6 + 1` |
 | `strangeCharacter` | `1d20 + $str` `2d6 ~ 1` | `1d20 + str` |
-| `unexpected` | `4d6..` | `4d6` |
+| `unexpected` | `1..2..3` `/roll 1d6` `1d20 vs15` | `1..3` `1d6` `1d20 vs 15` |
 
 The last one is for what no other code explains. A reader that gives it often for the same mistake needs a new code.
 
