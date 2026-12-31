@@ -12,7 +12,7 @@ atk = 3 # 1d20 + 5; atk >= 15 ? 2d6 + 3 : 0    three attacks, and the damage of 
 
 The simple roll is short and in one line. The same parts make the long one, with variables, functions, conditions and blocks.
 
-**Status: alpha.** The specification is written, and this package reads formulas and explains their errors. **It does not roll dice yet**, and until 1.0.0 any version can change the notation. Do not save formulas that have to last. [Opinions](https://github.com/paulosincos/diceranto/issues) are what this version is for.
+**Status: alpha.** The specification is written, and this package reads formulas and explains their errors. **It does not roll dice yet**, and until 1.0.0 any version can change the notation. Do not save formulas that have to last. [Opinions](https://github.com/paulosincos/diceglot-diceranto/issues) are what this version is for.
 
 ## The reader
 

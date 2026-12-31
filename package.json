@@ -9,11 +9,11 @@
     "parser",
     "ttrpg"
   ],
-  "homepage": "https://github.com/paulosincos/diceranto#readme",
-  "bugs": "https://github.com/paulosincos/diceranto/issues",
+  "homepage": "https://github.com/paulosincos/diceglot-diceranto#readme",
+  "bugs": "https://github.com/paulosincos/diceglot-diceranto/issues",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/paulosincos/diceranto.git"
+    "url": "git+https://github.com/paulosincos/diceglot-diceranto.git"
   },
   "license": "MIT",
   "author": "paulosincos",
