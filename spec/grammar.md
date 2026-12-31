@@ -190,7 +190,7 @@ Open        <- !(_ Comparator)
 | `[2d6, 1d8]kh` | on a set |
 | `(4d6, 3d8)kh1` | on a group |
 
-- The condition is glued to the alias. A space before a comparison is refused after an alias that could take it, because `3d6! >= 10` and `3d6!>=10` would be two different rolls. For the total, write `(3d6!) >= 10`.
+- The condition is glued to the alias. A space before a comparison is refused after an alias that could take it, because `3d6! >= 5` and `3d6!>=5` would be two different rolls. For the total, write `(3d6!) >= 5`.
 - `=` right after `!` is never part of an explosion: `3d6!=3` compares the total.
 - `c` gives a number, so it is the last alias.
 

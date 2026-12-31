@@ -36,7 +36,11 @@ export function byPlace(a: FormulaError, b: FormulaError): number {
 
 /** The English text of an error. */
 export function textOf(error: FormulaError): string {
-  return TEXTS[error.code].replace(/\{(\w+)\}/g, (_, name: string) => String(error.values[name] ?? ''));
+  // A text of the formula has its own quotes.
+  return TEXTS[error.code].replace(/"\{(\w+)\}"|\{(\w+)\}/g, (_, quoted: string | undefined, name: string) => {
+    const value = String(error.values[quoted ?? name] ?? '');
+    return quoted && !/^".+"$/.test(value) ? `"${value}"` : value;
+  });
 }
 
 /** The formula with a repair made. */

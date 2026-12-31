@@ -11,7 +11,7 @@
 | Code | Refused | Write |
 | --- | --- | --- |
 | `spaceBeforeAlias` | `4d6 kh3` `2d20kh 1` | `4d6kh3` `2d20kh1` |
-| `spaceBeforeCondition` | `3d6! >= 10` `6d10c > 7` | `3d6!>=10` for the condition, `(3d6!) >= 10` for the total, `6d10c>7` |
+| `spaceBeforeCondition` | `3d6! >= 5` `6d10c > 7` | `3d6!>=5` for the condition, `(3d6!) >= 5` for the total, `6d10c>7` |
 | `spaceInDice` | `2 d6` `2d 6` | `2d6` |
 | `amountInParentheses` | `n d6` `1dn` | `(n)d6` `1d(n)`, or `n: d6` when it is a title |
 | `valueInParentheses` | `4d6c>=n` `4d6khn` | `4d6c>=(n)` `4d6kh(n)` |
@@ -65,8 +65,8 @@ The grammar reads these. The error comes before anything rolls, except where the
 
 | Code | Refused | Write |
 | --- | --- | --- |
-| `unknownName` | `1d20 + stregth` `n = 3; nd6` `4d[S, F]c(S)` | `1d20 + @strength` `n = 3; (n)d6` `4d[S, F]c("S")` |
-| `unknownFunction` | `kepHighest(4d6)` | `keepHighest(4d6)` |
+| `unknownName` | `1d20 + stregth` `n = 3; nd6` `4d[S, F]c(S)` | `1d20 + strength` `n = 3; (n)d6` `4d[S, F]c("S")` |
+| `unknownFunction` | `kepHighest(4d6)` `highest(4d6)` | `keepHighest(4d6)` |
 | `unknownMember` | `r = (attack: 1d20, damage: 2d6); r.atack` | `r = (attack: 1d20, damage: 2d6); r.attack` |
 | `unknownTable` | `[[1d20 + 5]]` | `1d20 + 5` |
 | `declaredTwice` | `x = 1; x = 2; x` | `x = 1; y = 2; y` |
@@ -81,29 +81,29 @@ The grammar reads these. The error comes before anything rolls, except where the
 | `secondValue` | `round(7 / 3, 1)` | `round(7 / 3, digits: 1)` `round((7 / 3, 1))` |
 | `tooManyArguments` | `atan2(1, 2, 3)` | `atan2(1, 2)` |
 | `missingArgument` | `2d6.atLeast()` `6d10.count >= 8` | `2d6.atLeast(2)` `6d10.count(>= 8)` |
-| `argumentWithoutName` | `4d6.reroll(1, limit: 2, 3)` | `4d6.reroll(1, limit: 2, times: 3)` |
+| `argumentWithoutName` | `4d6.reroll(1, limit: 2, 3)` `4d6.replace(1, 6)` | `4d6.reroll(1, limit: 2, times: 3)` `4d6.replace(1, to: 6)` |
 | `unknownArgument` | `4d6.reroll(1, total: 2)` | `4d6.reroll(1, times: 2)` |
-| `alreadyRolled` | `atk = 1d20 + 5; adv(atk)` `atk = 1d20; 3 # atk` | `adv(1d20 + 5)` `atk() = 1d20; 3 # atk` |
+| `alreadyRolled` | `atk = 1d20 + 5; adv(atk)` `atk = 1d20; 3 # atk` | `atk() = 1d20 + 5; adv(atk)` `atk() = 1d20; 3 # atk` |
 | `questionToRolled` | `4d6.max` | `4d6kh` `x() = 4d6; x.max` |
 | `cannotAsk` | `x() = 3d6!; x.max` `x() = 4d6kh3; x.avg` | `x() = 3d6; x.max` |
-| `looseOrTotal` | `max(4d6, 2d8)` `max(4d6)` `max(1d8!, 1d6!)` `max(4d6kh3, 10)` | `max([4d6, 2d8])` for the dice, `max((4d6, 2d8))` for the totals, `4d6kh`, `max(sum(4d6kh3), 10)` |
+| `looseOrTotal` | `max(4d6, 2d8)` `max(4d6)` `max(1d8!, 1d6!)` `max(4d6kh3, 10)` | `max([4d6, 2d8])` for the dice, `max((4d6, 2d8))` for the totals, `4d6kh`, `max([1d8!, 1d6!])`, `max((1d8!, 1d6!))`, `max(sum(4d6kh3), 10)` |
 | `calculationAsDice` | `(2d20 + 5)kh1` `(4d6 + 2d8)kh2` `(1d8 + 1)!` | `2d20kh1 + 5` `[4d6, 2d8]kh2` `1d8! + 1` |
 | `definitionAsFaces` | `green() = d[1, 3]; 2d(green)` | `green() = d[1, 3]; [2 # green]` |
 | `onlyForDice` | `(4d6, 3d8)!` `[1d6 + 1, 1d8]!` | `(4d6!, 3d8!)` `[4d6, 3d8]!` |
 | `impossibleCondition` | `3d6!56` `2d6r12` | `3d6!(5, 6)` `2d6r(1, 2)` |
 | `minusOrRange` | `3d6!5-6` | `3d6!5..6` `3d6!5 - 6` |
-| `minusOrNumber` | `4dF!-1` `4dFr-1` | `4dF!(-1)` `4dF! - 1` |
+| `minusOrNumber` | `4dF!-1` `4dFr-1` | `4dF!(-1)` `4dF! - 1` `4dFr(-1)` `4dFr - 1` |
 | `faceOrName` | `n = 4; d[n, 6]` | `n = 4; d[(n), 6]` `n = 4; d["n", 6]` |
 | `labelOrPlace` | `r = 3 # 1d6; i = 2; r[i]` | `r = 3 # 1d6; i = 2; r.at(i)` |
 | `commentOrDivision` | `a = 7; b = 2; a // b` | `a = 7; b = 2; floor(a / b)` |
 | `differentSizes` | `(1, 2) + (1, 2, 3)` | `(1, 2, 3) + (1, 2, 3)` |
 | `lateResults` | `h = 1d6 > 3; (h ? (1, 2) : 3) + 1d4` | `h = 1d6 > 3; r = h ? (1, 2) : 3; r + 1d4` |
 | `lineWithLines` | `max(2 # (1d6, 1d8))` | `max(2 # sum(1d6, 1d8))` |
-| `checkAsNumber` | `sum(3 # 1d20 + 5 vs 15)` `c = 1d20 vs 15; c == 1` | `c = 3 # 1d20 + 5 vs 15; sum(c.passed)` `c = 3 # 1d20 + 5 vs 15; sum(c.total)` |
+| `checkAsNumber` | `sum(3 # 1d20 + 5 vs 15)` `c = 1d20 vs 15; c == 1` | `sum((3 # 1d20 + 5 vs 15).passed)` `sum((3 # 1d20 + 5 vs 15).total)` `c = 1d20 vs 15; c.passed == 1` `c = 1d20 vs 15; c.total == 1` |
 | `listAfterIn` | `1d20 in [5, 10]` `5 in 4d6` | `1d20 in 5..10` `1d20 in (5, 10)` `4d6.any(5)` |
 | `rangeBackwards` | `5..1` | `1..5` `(1..5).reverse` |
 | `mixedCases` | `1d6 switch { 1: "low", else: 2 }` | `1d6 switch { 1: "low", else: "high" }` |
-| `missingElse` | `1d6 switch { 1: 0 }` | `1d6 switch { 1: 0, else: 1 }` |
+| `missingElse` | `1d6 switch { 1: 0 }` | `1d6 switch { 1: 0, else: 0 }` |
 | `textAsNumber` | `"a" + 1` `1d6 == "a"` | `1 + 1` |
 | `notACondition` | `"a" ? 1 : 2` | `1d6 > 3 ? 1 : 2` |
 | `nothingThere` | `6d6.sets(3).first + 1` | `(6d6.sets(3).first ?? 0) + 1` |

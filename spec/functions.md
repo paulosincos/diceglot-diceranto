@@ -90,7 +90,7 @@ An amount above the number of dice keeps, or drops, them all.
 | `replace([dice], on, to)` | changes the ones that pass a condition | `4d6.replace(1, to: 6)` |
 | `map([dice], change)` | changes each die with a function | `4d6.map(x => min(x + 1, 6))` `4d6.map(x => x == x.faces ? x * 2 : x)` |
 
-Inside `map`, a die is its value, and has `.faces`, `.index` (from 1) and `.label`.
+Inside `map`, a die is its value, and has `.faces`, `.index` (from 1) and `.label`. One die that comes from `at`, `first`, `last` or `each` has them too: `p = [d6, d8, d10]sd; p.at(3).faces`.
 
 ### Count and mark
 

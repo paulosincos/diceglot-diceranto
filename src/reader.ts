@@ -44,6 +44,15 @@ const TITLE_WORDS = /(\p{L}[\p{L}\p{M}'’]*(?:(?:[ \t]+|-)\p{L}[\p{L}\p{M}'’]
 const LAST_WORDS = /\p{L}[\p{L}\p{M}\p{N}_'’ ,.-]*$/uy;
 const CHOOSE_WORDS = /(?:(keep|drop)[ \t]+)?(?:the[ \t]+)?(?:(highest|lowest)(?![\p{L}(])(?:[ \t]+([0-9]+))?|(?<=(?:keep|drop)[ \t]+)([0-9]+))/iuy;
 const ADVANTAGE = /(?:with[ \t]+)?(adv|dis)(?:advantage)?(?![\p{L}\p{N}_])/iuy;
+/** Aliases as they are written, up to a parenthesis or to the end of the word. It finds them without reading what is inside. */
+const ALIASES = ((): RegExp => {
+  const sign = '(?:==|!=|>=|<=|[<>≥≤≠])';
+  const number = '[-−–]?[0-9]+(?:\\.[0-9]+)?';
+  const target = `(?:${sign}${number}|[0-9]+(?:\\.\\.[0-9]+)?)`;
+  const one = `(?:(?:k[hlm]|d[hl])[0-9]*|k(?:${sign}${number}|[0-9]*)|(?:!!?p?o?(?!=)|ro?)${target}?|uo?|m[ia]${number}|(?:crit|fumble)${target}|s[ad])`;
+  const open = `(?:k[hlm]?|d[hl]|!!?p?o?|ro?|m[ia]|crit|fumble|c)${sign}?\\(`;
+  return new RegExp(`(?=[!\\p{L}])${one}*(?:${open}|(?:c${target}(?:f${target})?)?(?![\\p{L}\\p{M}\\p{N}_]))`, 'iuy');
+})();
 const KNOWN_CHARACTER = /[\p{L}\p{M}\p{N}_\s"“”„«»'’@()[\]{}.,:;+\-−–*×/÷%^=!<>≥≤≠?#]/u;
 
 const PLACE_WORDS = new Set(['even', 'odd', 'highest', 'lowest', 'first', 'step']);
@@ -487,7 +496,7 @@ class Reader {
       this.fail('foreignSign', this.at, this.at + 2, [repair(change(this.at, this.at + 2, '='))]);
     } else if (sign !== '=') {
       const plain = sign === ':=' ? [repair(change(this.at, this.at + 2, '='))] : [];
-      this.fail('changedVariable', this.at, this.at + 2, plain);
+      this.fail('changedVariable', start, this.at + 2, plain, { part: sign });
     }
     this.at += sign.length;
     this.skip();
@@ -1080,8 +1089,8 @@ class Reader {
     }
     const labelled: Node = { type: 'label', start: of.start, end: this.at, of, label };
     const from = this.at;
-    const { value: moved, errors } = this.attempt(() => this.suffixes(of));
-    if (moved === of || errors.length > 0 || !this.wordEnds()) {
+    const moved = this.match(ALIASES) ? this.suffixes(of) : of;
+    if (moved === of) {
       this.at = from;
       return labelled;
     }
@@ -1303,11 +1312,13 @@ class Reader {
       if (info) {
         this.at = after + gap[0].length;
         const from = this.at;
-        const { value: longer, errors } = this.attempt(() => this.sum());
-        this.at = from;
-        const value = this.unary();
+        const before = this.errors.length;
+        const value = this.sum();
+        // `adv 1d20 + 5` can be `adv(1d20) + 5` too.
+        let shorter: Node = value;
+        while (shorter.type === 'binary' && /^[-+*/%]$/.test(shorter.operator)) shorter = shorter.left;
         const around = ({ end }: Place): Repair => repair(change(after, from, '('), change(end, end, ')'));
-        this.fail('callWithoutParentheses', start, after, [around(value), ...(longer.end > value.end && errors.length === 0 ? [around(longer)] : [])]);
+        this.fail('callWithoutParentheses', start, after, this.errors.length > before ? [] : [around(shorter), ...(shorter === value ? [] : [around(value)])]);
         return {
           type: 'call', start, end: this.at, form: 'call', name: word, at: { start, end: after }, program: false, of: null,
           args: [{ start: value.start, end: value.end, name: null, value }], cases: null,
@@ -1398,6 +1409,8 @@ class Reader {
         parts.push(this.expression());
       }
     }
+    // Nothing is read after a limit.
+    while (parts.length < 2) parts.push(this.missing());
     const [test, yes, no] = parts as [Node, Node, Node?];
     let text = `${this.slice(test)} ? ${this.slice(yes)} : ${no ? this.slice(no) : '0'}`;
     if (start !== this.statement) text = `(${text})`;
@@ -1465,7 +1478,7 @@ class Reader {
       const after = start + before[0].length;
       const next = this.match(WORD, after)?.[0];
       this.at = start + before[0].trimEnd().length;
-      const alias = after === this.at && this.attempt(() => this.suffixes(this.missing())).value.type === 'call';
+      const alias = after === this.at && this.match(ALIASES) !== null;
       if (!alias && !(next && CONTINUES.has(nameKey(next)))) {
         this.at = after;
         const of = this.value();
@@ -1986,9 +1999,9 @@ class Reader {
       }
       this.at = start + gap;
     }
-    if (last?.name !== 'count') {
-      const { value, errors } = this.attempt(() => this.suffixes(node));
-      if (value !== node && errors.length === 0 && this.wordEnds()) {
+    if (last?.name !== 'count' && this.match(ALIASES)) {
+      const value = this.suffixes(node);
+      if (value !== node) {
         this.fail('spaceBeforeAlias', start, this.at, glue, { part: this.text.slice(start + gap, this.at) });
         return value;
       }
@@ -2007,8 +2020,10 @@ class Reader {
     const sign = this.at;
     const space = signed ? this.match(/[ \t]*/y)![0].length : 0;
     this.at += space;
-    const value = signed ? this.bound() : this.target();
-    const literal = value !== null && this.wordEnds();
+    // What comes after an alias that can be alone is read later, as a part of the comparison.
+    const value = optional ? null : signed ? this.bound() : this.target();
+    if (optional) this.at = this.text[this.at] === '(' ? Math.max(this.at, this.matching(this.at)) : this.at + (this.match(LOOSE)?.[0].length ?? 0);
+    const literal = this.at > sign + space && this.wordEnds();
     const glue = [change(end, end + gap, ''), ...(space > 0 ? [change(sign, sign + space, '')] : [])];
     const repairs = [
       ...(literal ? [repair(...glue)] : []),

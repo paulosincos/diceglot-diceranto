@@ -6,7 +6,7 @@ export const TEXTS = {
   spaceInDice: 'Dice are written with no space: "{part}".',
   amountInParentheses: '"{part}" goes in parentheses in the dice.',
   valueInParentheses: 'A value that is not a number goes in parentheses: "({part})".',
-  aliasOnName: 'After a name, "{part}" would be read as part of it or as another sign.',
+  aliasOnName: 'After a name, "{part}" needs parentheses around the name, or the name of the operation.',
   spaceBeforeCall: 'The parenthesis of "{part}" goes right after its name.',
   callWithoutParentheses: 'What "{part}" receives goes in parentheses.',
   functionAfterDice: '"{part}" does not go after the dice.',
