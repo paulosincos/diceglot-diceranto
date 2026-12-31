@@ -1,0 +1,15 @@
+{
+  "name": "diceranto",
+  "version": "0.0.0",
+  "private": true,
+  "description": "One dice notation, made from many: the specification, and its parser for the diceglot engine.",
+  "license": "MIT",
+  "author": "paulosincos",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\""
+  }
+}
