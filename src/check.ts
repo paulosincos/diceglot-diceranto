@@ -1,6 +1,6 @@
 /** The two ways to use the reader: for an editor, that wants every error, and for an engine, that wants a formula that is right. */
 import { checkMeaning } from './checker.ts';
-import type { ProgramNames } from './checker.ts';
+import type { NameFinder, ProgramNames } from './checker.ts';
 import { byPlace, DicerantoError } from './errors.ts';
 import type { FormulaError } from './errors.ts';
 import { read } from './reader.ts';
@@ -28,4 +28,20 @@ export function parse(text: string, names: ProgramNames = {}): Formula {
   const errors = errorsOf(text, reading, names);
   if (errors.length > 0) throw new DicerantoError(errors);
   return reading.formula;
+}
+
+const ALL_VALUES: NameFinder = { find: () => 'value', hasTable: () => true };
+const ALL_FORMULAS: NameFinder = { find: () => 'formula', hasTable: () => true };
+
+/**
+ * The errors that a formula has with any program, for who does not know its names yet. A name of the program can be a value or a
+ * saved formula, so an error is sure when it is there with both.
+ */
+export function sureErrors(text: string, reading: Reading): FormulaError[] {
+  if (reading.errors.length > 0) return [...reading.errors].sort(byPlace);
+  const { formula, comments } = reading;
+  const errors = checkMeaning(text, formula, comments, {}, ALL_VALUES);
+  if (errors.length === 0) return [];
+  const others = checkMeaning(text, formula, comments, {}, ALL_FORMULAS);
+  return errors.filter(({ code, start }) => others.some((other) => other.code === code && other.start === start));
 }

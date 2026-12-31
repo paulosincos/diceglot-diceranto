@@ -174,6 +174,8 @@ export interface Die {
 export interface Fall extends Side {
   /** False when another roll took its place. */
   readonly counts: boolean;
+  /** Which one it was of all the dice that fell in the roll, from 1. */
+  readonly number: number;
 }
 
 /** A piece of a set: a die, or a calculation that went into it. */

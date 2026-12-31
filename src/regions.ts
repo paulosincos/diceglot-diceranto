@@ -6,7 +6,7 @@ import { asCall, asMember, bind, isInRegion, mainOf, MEMBERS, pathOf, plain, QUE
 import type { Bound } from './calls.ts';
 import { BY_NAME, infoOf, nameKey } from './functions.ts';
 import type { FunctionInfo } from './functions.ts';
-import type { Book } from './program.ts';
+import type { Book, ProgramFormula } from './program.ts';
 import { find, startOf, withDefinition, withName } from './scope.ts';
 import type { Definition, Env, Lines, Rolled } from './scope.ts';
 import type { CallNode, MemberNode, NameNode, Node } from './tree.ts';
@@ -17,7 +17,7 @@ const PLAIN: Lines = { names: [], inside: null };
 /** What a call runs. */
 export type Target =
   | { readonly is: 'notation'; readonly info: FunctionInfo }
-  | { readonly is: 'formula'; readonly text: string }
+  | { readonly is: 'program'; readonly value: ProgramFormula }
   | Definition
   | Rolled;
 
@@ -50,25 +50,30 @@ export class Regions {
 
   /** The text of the saved formula that a name, a path or a call is. */
   saved(node: Node, env: Env): string | null {
+    return this.formulaOf(node, env)?.formula ?? null;
+  }
+
+  /** The saved formula that a name or a path is. */
+  private formulaOf(node: Node, env: Env): ProgramFormula | null {
     if (node.type === 'call') {
       const target = this.target(node, env);
-      return target?.is === 'formula' ? target.text : null;
+      return target?.is === 'program' ? target.value : null;
     }
     const name = node.type === 'member' ? this.path(node, env) : node.type === 'name' && (node.program || !find(env, node.name)) ? node.name : null;
     const value = name === null ? undefined : this.book.value(name);
-    return typeof value === 'object' ? value.formula : null;
+    return typeof value === 'object' ? value : null;
   }
 
   /** What a call, or a method with no parentheses, runs. The names of the formula come first, and then the ones of the notation. */
   target(node: CallNode, env: Env): Target | null {
     const info = BY_NAME.get(nameKey(node.name));
     if (node.form !== 'alias') {
-      const saved = node.form === 'method' && node.of && node.args.length === 0 ? this.saved(asMember(node), env) : null;
-      if (saved !== null) return { is: 'formula', text: saved };
+      const saved = node.form === 'method' && node.of && node.args.length === 0 ? this.formulaOf(asMember(node), env) : null;
+      if (saved) return { is: 'program', value: saved };
       const binding = node.program ? undefined : find(env, node.name);
       if (binding?.is === 'definition' || binding?.is === 'rolled') return binding;
       const value = node.form === 'call' ? this.book.value(node.name) : undefined;
-      if (typeof value === 'object') return { is: 'formula', text: value.formula };
+      if (typeof value === 'object') return { is: 'program', value };
       if (node.program) return null;
     }
     return info ? { is: 'notation', info } : null;
@@ -170,7 +175,7 @@ export class Regions {
   /** `x.max`, where `x` is something that rolls at each use. */
   isQuestion({ name, of }: MemberNode, env: Env): boolean {
     if (!QUESTIONS.has(nameKey(name))) return false;
-    if (of.type === 'member') return this.saved(of, env) !== null;
+    if (of.type === 'member') return this.formulaOf(of, env) !== null;
     if (of.type !== 'name') return false;
     const binding = of.program ? undefined : find(env, of.name);
     return binding ? binding.is === 'definition' || binding.is === 'rolled' : this.book.find(of.name) !== undefined;
@@ -227,10 +232,12 @@ export class Regions {
 
   private ofProgram(name: string): Lines | null {
     const value = this.book.value(name);
-    return typeof value === 'object' ? this.ofFormula(value.formula) : null;
+    return typeof value === 'object' ? this.ofFormula(value) : null;
   }
 
-  private ofFormula(text: string): Lines | null {
+  /** What the program rolls by itself, with no text to read, has no lines that are known before it rolls. */
+  private ofFormula({ formula: text }: ProgramFormula): Lines | null {
+    if (text === undefined) return null;
     const known = this.formulas.get(text);
     if (known !== undefined) return known;
     // One that uses itself ends here.
@@ -249,7 +256,7 @@ export class Regions {
   private ofCall(node: CallNode, env: Env): Lines | null {
     const target = this.target(node, env);
     if (!target) return null;
-    if (target.is === 'formula') return this.ofFormula(target.text);
+    if (target.is === 'program') return this.ofFormula(target.value);
     if (target.is === 'rolled') return this.linesOf(target.node, target.env);
     const { info } = target;
     const bound = bind(node, info);

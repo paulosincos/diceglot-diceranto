@@ -123,7 +123,7 @@ const MATH: Readonly<Record<string, (x: number) => number>> = {
 const isNode = (value: unknown): value is Node => typeof value === 'object' && value !== null && typeof (value as { type?: unknown }).type === 'string';
 
 /** Every node right inside another, in the order of the text. */
-function childrenOf(node: object): Node[] {
+export function childrenOf(node: object): Node[] {
   return Object.values(node).flatMap((value: unknown) => {
     if (Array.isArray(value)) return value.flatMap((item: unknown) => (isNode(item) ? [item] : typeof item === 'object' && item !== null ? childrenOf(item) : []));
     return isNode(value) ? [value] : [];

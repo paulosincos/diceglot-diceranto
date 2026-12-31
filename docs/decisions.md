@@ -62,3 +62,7 @@ Each decision has an id, `DT<n>`, that is never used again. Changing one is a ne
 | DT56 | `impossibleCondition` is only for what is written, and a calculated number that is too high passes nothing | `3d6!>=(1d8)` would fail in some rolls and not in others (it narrows DT46) |
 | DT57 | Each piece that an operation goes through is a step, and a text that a formula makes has at most 1000 characters | Without it, a short formula could take many seconds, or all the memory |
 | DT58 | The roller of this package does not know the engine: it asks for sides, and gives values | The engine can run it as the function of a call, and it can be tested alone, with dice that are given |
+| DT59 | The notation for diceglot is in this package, and a formula is one call, whose function is the roller | The engine has the dice, the limits and the names, and this notation has rules that its tree does not say. One package has one version of the rules (it completes DT58) |
+| DT60 | diceglot is a peer dependency, and only `src/notation.ts` imports it | The program and the notation have to use the same engine; the reader and the roller stay independent of it |
+| DT61 | A saved formula with a table, or of another notation, is rolled by the engine, and gives totals with their dice | A function of the engine reaches only the tables and the names that are in its formula |
+| DT62 | `engine.check` gives only the errors that are there with any names | It does not have the names, and the checker says nothing about what it does not know (DT52) |

@@ -7,7 +7,7 @@ Rules for coding agents and for people.
 - `spec/`: the specification of the notation. It is the source of truth, and the code follows it.
 - `docs/decisions.md` (`DT<n>`): why things are as they are.
 - `docs/reader.md`: the design of the code.
-- `src/reader.ts`: reads the text, and gives the tree and the errors of the grammar. `src/checker.ts`: the errors by the meaning. `src/roller.ts`: rolls, and [its page](docs/roller.md) says what the other files do. `src/functions.ts`: the list of functions. `src/messages.ts`: the codes and their English texts.
+- `src/reader.ts`: reads the text, and gives the tree and the errors of the grammar. `src/checker.ts`: the errors by the meaning. `src/roller.ts`: rolls, and [its page](docs/roller.md) says what the other files do. `src/notation.ts`: the notation for diceglot, and the only file that imports it ([its page](docs/engine.md)). `src/functions.ts`: the list of functions. `src/messages.ts`: the codes and their English texts.
 - `tests/`: they run the grammar of `spec/grammar.md` on every example of the specification, and compare the reader with it.
 - `scripts/site.mjs`: writes the site from the pages of `spec/` and `docs/`, with `npm run site`. A new page needs its line in `PAGES`. The main branch goes to GitHub Pages.
 

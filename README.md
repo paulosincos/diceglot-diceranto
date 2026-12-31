@@ -15,10 +15,24 @@ The simple roll is short and in one line. The same parts make the long one, with
 **Status: alpha.** The specification is written, and this package reads formulas, explains their errors and rolls [the core](spec/functions.md#the-core) of the notation. Until 1.0.0 any version can change it. Do not save formulas that have to last. [Opinions](https://github.com/paulosincos/diceglot-diceranto/issues) are what this version is for.
 
 ```sh
-npm install diceglot-diceranto@next
+npm install diceglot diceglot-diceranto@next
 ```
 
+## In diceglot
+
+```ts
+import { createEngine } from 'diceglot';
+import { diceranto } from 'diceglot-diceranto';
+
+const engine = createEngine({ notation: diceranto });
+engine.roll('4d6kh3 + 2', { random: () => 0.5 }).total; // → 14
+```
+
+[diceglot](https://github.com/paulosincos/diceglot) is a dice engine for JavaScript and TypeScript, with seeds, real dice, limits and other notations. [In the engine](docs/engine.md) says what the result and the errors have.
+
 ## The roller
+
+It rolls with no engine, and gives more: the lines, the checks and the symbols as they are.
 
 ```ts
 import { roll } from 'diceglot-diceranto';
@@ -34,9 +48,10 @@ A result has one line, or many. Each one has its `total`, `text` or `check`, wit
 | Option | What it is |
 | --- | --- |
 | `random()` | a number from 0 up to 1; `Math.random` when absent |
-| `throwDice(sides)` | in its place: the side of each die, from 1, for real dice or for a test |
-| `value(name)` | a number, a text, or a saved `{ formula }` |
-| `table(name)` | `{ sides, cell(side) }` |
+| `throwDice(sides, numbers)` | in its place: the side of each die, from 1, for real dice or for a test; `numbers` has the number on each side, when they do not go from 1 up |
+| `value(name)` | a number, a text, or a saved `{ formula }`; with `roll()`, the program rolls it |
+| `table(name)` | `{ sides, cell(side) }`, or `{ roll() }` when the program rolls it |
+| `average` | `true` gives the mean, as `.avg` does, and rolls nothing |
 | `limits` | lower ones than [the ones of the notation](spec/semantics.md#limits) |
 
 ## The reader
@@ -64,22 +79,22 @@ applyRepair('4d6 kh3', error.repairs[0]); // → '4d6kh3'
 
 An error has two repairs when the formula can mean two things. `x + x`, where `x` is a roll, can be two rolls or one doubled, and only the person who wrote it knows.
 
-It has no dependencies.
+Its only dependency is diceglot, that the program installs.
 
 ## Documentation
 
 It is also a site, with the menu and the grammar with links: [paulosincos.github.io/diceglot-diceranto](https://paulosincos.github.io/diceglot-diceranto/).
 
 - [Specification](spec/README.md): the grammar, the semantics, the functions and the errors.
+- [In the engine](docs/engine.md): the notation in diceglot.
 - [Decisions](docs/decisions.md): why it is like this.
 - [The design of the reader](docs/reader.md): how it serves an engine and an editor.
 - [The design of the roller](docs/roller.md): what it asks from outside, and its parts.
 
 ## Roadmap
 
-1. The notation for [diceglot](https://github.com/paulosincos/diceglot), a dice engine for JavaScript and TypeScript, that runs this roller.
-2. Help for editors: completion, and what a call takes, with a first adapter.
-3. The second stage of the functions.
+1. Help for editors: completion, and what a call takes, with a first adapter.
+2. The second stage of the functions.
 
 ## Development
 

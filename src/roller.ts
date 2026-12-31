@@ -12,13 +12,13 @@ import type { Limits } from './limits.ts';
 import { listOfLines, listOfSet, placesBy, placesKept, placesThat } from './lists.ts';
 import type { List } from './lists.ts';
 import { Book } from './program.ts';
-import type { Program, ProgramValue, Source } from './program.ts';
+import type { Program, ProgramFormula, ProgramLine, ProgramValue, Source } from './program.ts';
 import { hasLine, Regions } from './regions.ts';
 import { linesOf, shown } from './result.ts';
 import type { Roll } from './result.ts';
 import { find, startOf, withCurrent, withDefinition, withName } from './scope.ts';
 import type { Definition, Env, Rolled } from './scope.ts';
-import type { BinaryNode, CallNode, Case, CheckNode, Condition, Declaration, DiceNode, MemberNode, NameNode, Node, Place } from './tree.ts';
+import type { BinaryNode, CallNode, Case, CheckNode, Condition, Declaration, DiceNode, Formula, MemberNode, NameNode, Node, Place } from './tree.ts';
 import {
   behind, calculate, compare, diceBehind, facesOf, FORGOTTEN, groupOf, isSymbol, kept, linesKept, marked, notesOf, NOTHING, numberValue, rounded,
   sameText, textValue, together, totalOf, wordTest,
@@ -30,16 +30,19 @@ export interface RollOptions extends Program {
   readonly random?: () => number;
   /**
    * Throws dice, in the place of `random`: gives, for each number of sides, the side that fell, from 1. The dice that fall at the
-   * same time come together.
+   * same time come together. `numbers` has the number on each side of a die, for the ones that do not go from 1 up: null when
+   * they do, and for symbols, or more than 1000 sides.
    */
-  readonly throwDice?: (sides: readonly number[]) => readonly number[];
+  readonly throwDice?: (sides: readonly number[], numbers: readonly (readonly number[] | null)[]) => readonly number[];
+  /** Gives the mean of the formula, as `.avg` does, and rolls nothing. */
+  readonly average?: boolean;
   /** Lower limits than the ones of the notation. */
   readonly limits?: Partial<Limits>;
 }
 
 /** Rolls a formula. Throws a `DicerantoError` when it has an error. */
 export function roll(text: string, options: RollOptions = {}): Roll {
-  return new Roller(options).roll(text);
+  return new Roller(options).roll(text, options.average === true);
 }
 
 /** What the call of a function received. */
@@ -72,7 +75,7 @@ class Roller {
   private readonly book: Book;
   private readonly regions: Regions;
   private readonly limits: Limits;
-  private readonly throwDice: (sides: readonly number[]) => readonly number[];
+  private readonly throwDice: NonNullable<RollOptions['throwDice']>;
   private steps = 0;
   private levels = 0;
   private depth = 0;
@@ -92,18 +95,25 @@ class Roller {
     this.throwDice = throwDice ?? ((sides) => sides.map((n) => Math.floor(random() * n) + 1));
   }
 
-  roll(text: string): Roll {
+  roll(text: string, average: boolean): Roll {
     const source = this.book.source(text, null);
     const env = startOf(source);
     let value: Value;
     try {
-      value = this.program(source.formula, env);
+      value = average ? this.average(source.formula, env) : this.program(source.formula, env);
     } catch (error) {
       // The limit of depth comes first, but for a program that already used most of the stack.
       if (error instanceof Error && /call stack|recursion/i.test(error.message)) this.tooMuch('depth', source.formula, env);
       throw error;
     }
     return { title: source.formula.title, lines: linesOf(value), thrown: this.fallen };
+  }
+
+  private average({ declarations, result }: Formula, env: Env): Value {
+    const { start, end } = result;
+    const question: MemberNode = { type: 'member', start, end, of: result, name: 'avg', at: { start, end } };
+    if (declarations.length > 0) this.fail('cannotAsk', question, env, { part: 'avg' });
+    return numberValue(this.ask(result, 'avg', question, env));
   }
 
   // Errors and limits.
@@ -322,7 +332,30 @@ class Roller {
   private ofProgram(value: ProgramValue | undefined, node: Place, env: Env): Value {
     if (value === undefined) return this.fail('unknownName', node, env);
     if (typeof value === 'string') return textValue(value);
-    return typeof value === 'number' ? numberValue(this.finite(value, node, env)) : this.formula(value.formula, node, env);
+    return typeof value === 'number' ? numberValue(this.finite(value, node, env)) : this.saved(value, node, env);
+  }
+
+  private saved(value: ProgramFormula, node: Place, env: Env): Value {
+    return value.roll ? this.rolledOutside(value.roll(), node, env) : this.formula(value.formula!, node, env);
+  }
+
+  /** What the program rolled by itself. Its dice are in the result, and are not dice of a set. */
+  private rolledOutside(lines: readonly ProgramLine[], node: Place, env: Env): Value {
+    const place = env.source.usedAt ?? { start: node.start, end: node.end };
+    const values = lines.map(({ name, value, dice }): ResultLine => {
+      if (typeof value === 'string') return { name, value: textValue(value), out: false };
+      this.count(dice.length, node, env);
+      const pieces = dice.map(({ faces, value: shows, kept: isKept }, i): Piece => {
+        const id = ++this.dice;
+        const known = facesOf([{ from: 1, to: faces, weight: 1 }]);
+        return {
+          value: shows, symbols: [], die: { id, faces: known, place, from: null }, behind: null, numeric: true, first: shows, labels: [], out: !isKept, critical: false, fumble: false,
+          exploded: false, order: id, falls: [{ value: shows, symbols: [], counts: true, number: this.fallen - dice.length + i + 1 }],
+        };
+      });
+      return { name, value: numberValue(this.finite(value, node, env), { dice: behind(pieces) }), out: false };
+    });
+    return values.length === 1 && values[0].name === null ? values[0].value : this.results(values, node, env);
   }
 
   private formula(text: string, node: Place, env: Env): Value {
@@ -341,7 +374,8 @@ class Roller {
   private table({ name, ...node }: Extract<Node, { type: 'table' }>, env: Env): Value {
     const table = this.book.table(name);
     if (!table) return this.fail('unknownTable', node, env, { part: name });
-    const [side] = this.fall([table.sides], node, env);
+    if ('roll' in table) return this.rolledOutside(table.roll(), node, env);
+    const [side] = this.fall([table.sides], [null], node, env);
     return this.ofProgram(table.cell(side), node, env);
   }
 
@@ -437,12 +471,16 @@ class Roller {
 
   // Dice.
 
+  private count(dice: number, node: Place, env: Env): void {
+    if (this.fallen + dice > this.limits.dice) this.tooMuch('dice', node, env);
+    this.fallen += dice;
+  }
+
   /** Throws dice at the same time, and gives the side of each one. */
-  private fall(sides: readonly number[], node: Place, env: Env): readonly number[] {
-    if (this.fallen + sides.length > this.limits.dice) this.tooMuch('dice', node, env);
-    this.fallen += sides.length;
+  private fall(sides: readonly number[], numbers: readonly (readonly number[] | null)[], node: Place, env: Env): readonly number[] {
+    this.count(sides.length, node, env);
     if (sides.length === 0) return [];
-    const fallen = this.throwDice(sides);
+    const fallen = this.throwDice(sides, numbers);
     // Not an error of the formula.
     sides.forEach((most, i) => {
       if (!Number.isInteger(fallen[i]) || fallen[i] < 1 || fallen[i] > most) throw new RangeError(`A die of ${most} sides cannot give ${String(fallen[i])}.`);
@@ -452,11 +490,12 @@ class Roller {
 
   private throwPieces(faces: readonly DieFaces[], node: Place, env: Env, from: readonly (number | null)[] = []): Piece[] {
     const place = env.source.usedAt ?? { start: node.start, end: node.end };
-    return this.fall(faces.map(({ sides }) => sides), node, env).map((side, i) => {
+    const before = this.fallen;
+    return this.fall(faces.map(({ sides }) => sides), faces.map(numbersOn), node, env).map((side, i) => {
       const { value, symbols } = faces[i].side(side);
       const id = ++this.dice;
       return {
-        value, symbols, die: { id, faces: faces[i], place, from: from[i] ?? null }, behind: null, numeric: faces[i].highest !== null, falls: [{ value, symbols, counts: true }],
+        value, symbols, die: { id, faces: faces[i], place, from: from[i] ?? null }, behind: null, numeric: faces[i].highest !== null, falls: [{ value, symbols, counts: true, number: before + i + 1 }],
         first: value, labels: [], out: false, critical: false, fumble: false, exploded: false, order: id,
       };
     });
@@ -608,7 +647,7 @@ class Roller {
   private call(node: CallNode, env: Env, of?: SingleValue): Value {
     const target = this.regions.target(node, env);
     if (!target) return this.fail('unknownFunction', node.at, env, { part: node.name });
-    if (target.is === 'formula') return this.formula(target.text, node, env);
+    if (target.is === 'program') return this.saved(target.value, node, env);
     if (target.is === 'rolled') return this.again(target, node, env);
     const { info } = target;
     const received = this.receive(node, info, bind(node, info), env, of);
@@ -899,10 +938,11 @@ class Roller {
       },
       throwAgain: (pieces) => {
         this.step(node, env, pieces.length);
-        const sides = this.fall(pieces.map(({ die }) => die!.faces.sides), node, env);
+        const before = this.fallen;
+        const sides = this.fall(pieces.map(({ die }) => die!.faces.sides), pieces.map(({ die }) => numbersOn(die!.faces)), node, env);
         return pieces.map((piece, i) => {
           const { value, symbols } = piece.die!.faces.side(sides[i]);
-          return { ...piece, value, symbols, falls: [{ value, symbols, counts: true }] };
+          return { ...piece, value, symbols, falls: [{ value, symbols, counts: true, number: before + i + 1 }] };
         });
       },
     };
@@ -1195,6 +1235,21 @@ class Roller {
       default: return true;
     }
   }
+}
+
+const known = new WeakMap<DieFaces, readonly number[] | null>();
+
+/** The number on each side of a die, for `throwDice`. */
+function numbersOn(faces: DieFaces): readonly number[] | null {
+  let numbers = known.get(faces);
+  if (numbers === undefined) {
+    const { sides } = faces;
+    const shown = sides > 1000 ? [] : Array.from({ length: sides }, (_, i) => faces.side(i + 1));
+    const simple = shown.every(({ value, symbols }, i) => value === i + 1 && symbols.length === 0);
+    numbers = simple || faces.highest === null || shown.some(({ symbols }) => symbols.length > 0) ? null : shown.map(({ value }) => value);
+    known.set(faces, numbers);
+  }
+  return numbers;
 }
 
 const anyOf = (tests: readonly Test[]): Test => (one, group) => tests.some((test) => test(one, group));

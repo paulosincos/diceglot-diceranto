@@ -1,7 +1,7 @@
 {
   "name": "diceglot-diceranto",
   "version": "0.1.0-alpha.1",
-  "description": "One dice notation, made from many: the specification, with a reader and a roller for it.",
+  "description": "One dice notation, made from many: the specification, with a reader and a roller for it, alone or in the diceglot engine.",
   "keywords": [
     "dice",
     "dice-notation",
@@ -47,9 +47,13 @@
     "site": "node scripts/site.mjs",
     "prepack": "npm run build"
   },
+  "peerDependencies": {
+    "diceglot": "^2.6.0"
+  },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.18.0",
+    "diceglot": "^2.6.0",
     "eslint": "^10.17.0",
     "marked": "^18.4.5",
     "typescript": "5.9.3",

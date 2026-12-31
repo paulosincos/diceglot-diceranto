@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { applyRepair, check, DicerantoError, ERROR_CODES, FUNCTIONS, parse, roll, textOf } from '../src/index.ts';
+import { createEngine } from 'diceglot';
+import { applyRepair, check, diceranto, DicerantoError, ERROR_CODES, FUNCTIONS, parse, roll, textOf } from '../src/index.ts';
 import type { ProgramNames } from '../src/index.ts';
 // @ts-expect-error A module of plain JavaScript.
 import { all, formulasOf, inColumn } from './tables.mjs';
@@ -150,8 +151,9 @@ test('every message has all of its values', () => {
   }
 });
 
-test('the code of the README runs, and gives the values it says', () => {
-  const blocks = [...readFileSync(new URL('../README.md', import.meta.url), 'utf8').matchAll(/```ts\n([\s\S]*?)```/g)].map(([, block]) => block!);
+test('the code of the README and of the page of the engine runs, and gives the values it says', () => {
+  const pages = ['../README.md', '../docs/engine.md'].map((page) => readFileSync(new URL(page, import.meta.url), 'utf8')).join('\n');
+  const blocks = [...pages.matchAll(/```ts\n([\s\S]*?)```/g)].map(([, block]) => block!);
   let checked = 0;
   const equal = (actual: unknown, expected: unknown): void => {
     checked++;
@@ -159,7 +161,7 @@ test('the code of the README runs, and gives the values it says', () => {
   };
   for (const block of blocks) {
     const body = block.replace(/^import .*$/gm, '').replace(/^(.+?); \/\/ → (.+)$/gm, 'equal($1, $2);');
-    new Function('applyRepair', 'check', 'parse', 'roll', 'textOf', 'equal', body)(applyRepair, check, parse, roll, textOf, equal);
+    new Function('applyRepair', 'check', 'createEngine', 'diceranto', 'parse', 'roll', 'textOf', 'equal', body)(applyRepair, check, createEngine, diceranto, parse, roll, textOf, equal);
   }
-  assert.equal(checked, 7);
+  assert.equal(checked, 10);
 });

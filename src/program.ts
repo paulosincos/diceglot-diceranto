@@ -8,14 +8,35 @@ import { nameKey } from './functions.ts';
 import { read } from './reader.ts';
 import type { Formula, Place } from './tree.ts';
 
-/** A value of a program: a number, a text, or a saved formula, that rolls at each use. */
-export type ProgramValue = number | string | { readonly formula: string };
-
-/** A table is a die: one of its sides falls, and the cell of that side is the value. */
-export interface ProgramTable {
-  readonly sides: number;
-  cell(side: number): ProgramValue;
+/** A die that the program rolled by itself. */
+export interface ProgramDie {
+  readonly faces: number;
+  readonly value: number;
+  readonly kept: boolean;
 }
+
+/** One value that the program rolled by itself. */
+export interface ProgramLine {
+  readonly name: string | null;
+  readonly value: number | string;
+  readonly dice: readonly ProgramDie[];
+}
+
+/**
+ * A saved formula, that rolls at each use. With `roll`, the program rolls it by itself, as one that is written in another
+ * notation; when its `formula` is there too, it is read for its errors, its lines and its highest total.
+ */
+export type ProgramFormula =
+  | { readonly formula: string; readonly roll?: () => readonly ProgramLine[] }
+  | { readonly formula?: undefined; readonly roll: () => readonly ProgramLine[] };
+
+/** A value of a program: a number, a text, or a saved formula. */
+export type ProgramValue = number | string | ProgramFormula;
+
+/** A table is a die: one of its sides falls, and the cell of that side is the value. With `roll`, the program does it by itself. */
+export type ProgramTable =
+  | { readonly sides: number; cell(side: number): ProgramValue }
+  | { readonly roll: () => readonly ProgramLine[] };
 
 export interface Program {
   /** The value of a name, or undefined when there is none. A name can be a path: `hp.max`. It is asked once in each roll. */
@@ -59,7 +80,7 @@ export class Book implements NameFinder {
   find(name: string, at?: Place): 'value' | 'formula' | undefined {
     const value = this.value(name);
     if (typeof value !== 'object') return value === undefined ? undefined : 'value';
-    if (at) this.used.push({ text: value.formula, at });
+    if (at && value.formula !== undefined) this.used.push({ text: value.formula, at });
     return 'formula';
   }
 
