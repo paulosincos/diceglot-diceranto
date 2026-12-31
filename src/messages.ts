@@ -55,7 +55,7 @@ export const TEXTS = {
   unknownTable: 'There is no table named "{part}".',
   declaredTwice: '"{part}" already has a value.',
   nameTwice: 'Two lines have the name "{part}".',
-  definitionUsedTwice: '"{part}" is rolled at each use: "{part}()" rolls it again.',
+  definitionUsedTwice: 'Each use of "{part}" rolls it, so this could be one roll or many.',
   definitionWithParameters: '"{part}" is a function, and needs its parentheses.',
   callOfValue: '"{part}" is a value that was already rolled, and not a function.',
   numberAmongDice: 'Among the dice of "{part}", {number} could be a die or something else.',

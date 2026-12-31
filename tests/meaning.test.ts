@@ -10,6 +10,7 @@ import { all, formulasOf, inColumn } from './tables.mjs';
 /** What the examples of the specification use and do not declare. */
 const names: ProgramNames = {
   values: ['strength', 'str', 'level', 'n', 'damage', 'hp.max'],
+  formulas: ['attack', 'hero.attack', 'my attack'],
   tables: ['Encounters', 'Weapons', 'Treasure'],
   functions: [{ name: 'bless', aliases: [], kind: 'places', stage: 'core', gives: 'unknown', lines: false, parameters: [{ name: 'x', takes: 'value' }] }],
 };
@@ -95,8 +96,34 @@ test('a name of the formula comes first, then one of the program, and then one o
   assert.deepEqual(check('adv(1, 2)', adv), []);
   assert.deepEqual(check('adv(1d20)', adv).map(({ code }) => code), ['missingArgument']);
   assert.deepEqual(check('adv(n) = n; adv(1)', adv), []);
-  assert.deepEqual(check('attack + attack', { formulas: ['attack'] }), []);
+  assert.deepEqual(check('attack = 3; attack + attack', { formulas: ['attack'] }), []);
   assert.deepEqual(check('@adv(1)').map(({ code }) => code), ['unknownFunction']);
+});
+
+test('a saved formula is as a definition: it is used once with no parentheses, and with them it rolls at each use', () => {
+  for (const formula of [
+    'attack() + attack()', 'y = attack; y + y', 'attack.max + attack', '1d6 > 3 ? attack : attack + 1', 'adv(attack, attack)', '(1..2).map(attack => attack + attack)',
+    '@attack() + attack()', 'hero.attack() + @hero.attack()', 'hero.attack.max + hero.attack', 'x() = hero.attack + 1; x.max', 'x() = attack() + 1; x.min', 'hp.max + hp.max', 'attack = 1; attack + @attack',
+  ]) {
+    assert.deepEqual(codesOf(formula), [], formula);
+  }
+  const repairsOf = (formula: string): string[] => check(formula, names).flatMap((error) => {
+    assert.equal(error.code, 'definitionUsedTwice', formula);
+    return error.repairs.map((repair) => applyRepair(formula, repair));
+  });
+  for (const [formula, ...repairs] of [
+    ['attack + @attack', 'attack() + @attack()', 'y = attack; y + y'],
+    ['attack() + attack', 'attack() + attack()'],
+    ['attack > 10 ? attack : 0', 'attack() > 10 ? attack() : 0', 'y = attack; y > 10 ? y : 0'],
+    ['f(n) = attack + attack; f(1)', 'f(n) = attack() + attack(); f(1)', 'f(n) = { y = attack; y + y }; f(1)'],
+    ['@"my attack" + @"my attack"', 'y() = @"my attack"; y() + y()', 'y = @"my attack"; y + y'],
+    // One value would be the same in all the rolls.
+    ['adv(attack + attack)', 'adv(attack() + attack())'],
+  ]) {
+    assert.deepEqual(repairsOf(formula), repairs);
+    for (const repair of repairs) assert.deepEqual(codesOf(repair), [], repair);
+  }
+  assert.deepEqual(codesOf('attack(1)'), ['tooManyArguments']);
 });
 
 test('several errors come in the order of the text, and what is under one of the text has no other', () => {

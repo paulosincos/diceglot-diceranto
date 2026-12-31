@@ -199,7 +199,7 @@ The sets come first. A function sees the names that were declared before it, and
 5. **After a dot** comes, in this order: the name of a line, when the value has lines with names; a member of the value; a function, with the value as its first argument.
 6. **A path of the program:** in `hp.max`, the program is asked for the longest path that it knows, up to the first parenthesis, and what is left is as in rule 5. When it says that `hp` is a saved formula, `.max` is the question to a definition.
 
-A saved formula of the program is as a definition, `attack() = ...`. A table, `[[name]]`, is given by the program too: its cells are numbers, texts or formulas.
+A saved formula of the program is as a definition with no parameters, `attack() = ...`, also when its name is a path: `hero.attack()` rolls it, `hero.attack.max` asks it something, and `attack + attack` is an error (`definitionUsedTwice`). A name with quotes has no parentheses, so what rolls it twice is a definition: `hit() = @"my attack"; hit() + hit()`. A table, `[[name]]`, is given by the program too: its cells are numbers, texts or formulas.
 
 ## Parallel lines
 

@@ -227,11 +227,15 @@ test('dice that fall at the same time are asked together', () => {
 
 test('a program gives values, saved formulas and tables', () => {
   const options: RollOptions = {
-    value: (name) => ({ str: 3, 'hp.max': 20, attack: { formula: '1d20 + str' }, pair: { formula: '(a: 1, b: 2)' }, itself: { formula: 'itself + 1' }, wrong: { formula: '1d6 / 0' }, late: { formula: 'x = 1d6; 1 / (x - 1)' } })[name.toLowerCase()],
+    value: (name) => ({ str: 3, 'hp.max': 20, attack: { formula: '1d20 + str' }, 'hero.attack': { formula: '1d8 + 1' }, pair: { formula: '(a: 1, b: 2)' }, itself: { formula: 'itself + 1' }, wrong: { formula: '1d6 / 0' }, late: { formula: 'x = 1d6; 1 / (x - 1)' } })[name.toLowerCase()],
     table: (name) => (name === 'Loot' ? { sides: 3, cell: (side) => ['gold', 7, { formula: '1d4 + str' }][side - 1]! } : undefined),
   };
   assert.deepEqual(totalsOf(rollWith('1d6 + Str + hp.max', [2], options)), [25]);
-  assert.deepEqual(totalsOf(rollWith('attack + attack', [1, 2], options)), [9]);
+  assert.equal(codeOf('attack + attack', [], options), 'definitionUsedTwice');
+  assert.deepEqual(totalsOf(rollWith('attack() + attack()', [1, 2], options)), [9]);
+  assert.deepEqual(totalsOf(rollWith('hero.attack() + hero.attack()', [1, 2], options)), [5]);
+  assert.deepEqual(totalsOf(rollWith('x() = hero.attack + str; (hero.attack.max, x.min, attack())', [4], options)), [9, 5, 7]);
+  assert.deepEqual(totalsOf(rollWith('2 # hero.attack', [1, 2], options)), [2, 3]);
   assert.deepEqual(totalsOf(rollWith('attack()', [1], options)), [4]);
   assert.deepEqual(totalsOf(rollWith('attack.max', [], options)), [23]);
   assert.deepEqual(totalsOf(rollWith('str = 1; str + @str', [], options)), [4]);

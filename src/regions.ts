@@ -2,7 +2,7 @@
  * The regions of a formula, and their sources: the parts that give results. They are known from the text and from the values
  * of the names, before anything of the region rolls. See "Parallel lines" in `spec/semantics.md`.
  */
-import { asCall, bind, isInRegion, mainOf, MEMBERS, plain, QUESTIONS } from './calls.ts';
+import { asCall, asMember, bind, isInRegion, mainOf, MEMBERS, pathOf, plain, QUESTIONS } from './calls.ts';
 import type { Bound } from './calls.ts';
 import { BY_NAME, infoOf, nameKey } from './functions.ts';
 import type { FunctionInfo } from './functions.ts';
@@ -43,21 +43,28 @@ export class Regions {
 
   /** The path of the program that a member is, as `hp.max`, when the program knows it. */
   path(node: MemberNode, env: Env): string | null {
-    let path = '';
-    let of: Node = node;
-    while (of.type === 'member') {
-      path = `.${of.name}${path}`;
-      of = of.of;
+    const path = pathOf(node);
+    if (!path || (!path.program && find(env, path.first))) return null;
+    return this.book.find(path.name) ? path.name : null;
+  }
+
+  /** The text of the saved formula that a name, a path or a call is. */
+  saved(node: Node, env: Env): string | null {
+    if (node.type === 'call') {
+      const target = this.target(node, env);
+      return target?.is === 'formula' ? target.text : null;
     }
-    if (of.type !== 'name' || (!of.program && find(env, of.name))) return null;
-    path = of.name + path;
-    return this.book.find(path) ? path : null;
+    const name = node.type === 'member' ? this.path(node, env) : node.type === 'name' && (node.program || !find(env, node.name)) ? node.name : null;
+    const value = name === null ? undefined : this.book.value(name);
+    return typeof value === 'object' ? value.formula : null;
   }
 
   /** What a call, or a method with no parentheses, runs. The names of the formula come first, and then the ones of the notation. */
   target(node: CallNode, env: Env): Target | null {
     const info = BY_NAME.get(nameKey(node.name));
     if (node.form !== 'alias') {
+      const saved = node.form === 'method' && node.of && node.args.length === 0 ? this.saved(asMember(node), env) : null;
+      if (saved !== null) return { is: 'formula', text: saved };
       const binding = node.program ? undefined : find(env, node.name);
       if (binding?.is === 'definition' || binding?.is === 'rolled') return binding;
       const value = node.form === 'call' ? this.book.value(node.name) : undefined;
@@ -162,7 +169,9 @@ export class Regions {
 
   /** `x.max`, where `x` is something that rolls at each use. */
   isQuestion({ name, of }: MemberNode, env: Env): boolean {
-    if (!QUESTIONS.has(nameKey(name)) || of.type !== 'name') return false;
+    if (!QUESTIONS.has(nameKey(name))) return false;
+    if (of.type === 'member') return this.saved(of, env) !== null;
+    if (of.type !== 'name') return false;
     const binding = of.program ? undefined : find(env, of.name);
     return binding ? binding.is === 'definition' || binding.is === 'rolled' : this.book.find(of.name) !== undefined;
   }

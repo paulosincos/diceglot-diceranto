@@ -71,7 +71,7 @@ The grammar reads these. The error comes before anything rolls, except where the
 | `unknownTable` | `[[1d20 + 5]]` | `1d20 + 5` |
 | `declaredTwice` | `x = 1; x = 2; x` | `x = 1; y = 2; y` |
 | `nameTwice` | `(a: 1d6, a: 1d8)` | `(a: 1d6, b: 1d8)` |
-| `definitionUsedTwice` | `x() = 1d6; x + x` | `x() = 1d6; x() + x()` `x() = 1d6; y = x; y + y` |
+| `definitionUsedTwice` | `x() = 1d6; x + x` `x() = 1d6; z = x + x; z` `attack + attack` `hero.attack * 2 + hero.attack` `3 # attack + attack` | `x() = 1d6; x() + x()` `x() = 1d6; y = x; y + y` `x() = 1d6; z = x() + x(); z` `x() = 1d6; y = x; z = y + y; z` `attack() + attack()` `y = attack; y + y` `hero.attack() * 2 + hero.attack()` `y = hero.attack; y * 2 + y` `3 # attack() + attack()` |
 | `definitionWithParameters` | `f(n) = (n)d6; f + 1` | `f(n) = (n)d6; f(2) + 1` |
 | `callOfValue` | `x = 1d6; x() + 1` | `x = 1d6; x + 1` `x() = 1d6; x() + 1` |
 | `numberAmongDice` | `keepHighest(4d6, 3)` | `keepHighest(4d6, amount: 3)` `keepHighest([4d6, 3])` |

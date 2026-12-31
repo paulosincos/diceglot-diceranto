@@ -62,6 +62,20 @@ export function asCall(node: MemberNode): CallNode {
   return call;
 }
 
+/** `hero.attack()`, as `hero.attack`. */
+export const asMember = (node: CallNode): MemberNode => ({ type: 'member', start: node.start, end: node.end, of: node.of!, name: node.name, at: node.at });
+
+/** The path that a member is, as `hp.max`, and what is before its first dot. Null when that is not a name. */
+export function pathOf(node: MemberNode): { readonly name: string; readonly first: string; readonly program: boolean } | null {
+  let path = '';
+  let of: Node = node;
+  while (of.type === 'member') {
+    path = `.${of.name}${path}`;
+    of = of.of;
+  }
+  return of.type === 'name' ? { name: of.name + path, first: of.name, program: of.program } : null;
+}
+
 /** What is inside a pair of parentheses that only holds one value. */
 export function plain(node: Node): Node {
   let inside = node;

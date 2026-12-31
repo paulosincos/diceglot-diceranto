@@ -1106,6 +1106,13 @@ class Roller {
       const total = (one: Node, asked = of): number => answer(one, asked, inside).reduce((a, b) => a + b, 0);
       const opposite = of === 'max' ? 'min' : of === 'min' ? 'max' : 'avg';
       const fixed = (one: Node): boolean => !this.canRoll(one, inside);
+      const saved = (one: Node): readonly number[] | null => {
+        const text = this.regions.saved(one, inside);
+        if (text === null) return null;
+        const source = this.book.source(text, inside.source.usedAt ?? { start: one.start, end: one.end });
+        if (source.formula.declarations.length > 0) return cannot();
+        return this.deeper(one, inside, () => answer(source.formula.result, of, startOf(source)));
+      };
       const known = (one: Node): number => (fixed(one) ? this.asNumber(this.region(one, inside), one, inside).value : cannot());
       switch (part.type) {
         case 'dice': {
@@ -1135,13 +1142,9 @@ class Roller {
           const binding = part.program ? undefined : find(inside, part.name);
           if (binding?.is === 'rolled') return answer(binding.node, of, binding.env);
           if (binding?.is === 'definition') return this.deeper(part, inside, () => answer(binding.declaration.value, of, binding.env));
-          const value = binding ? undefined : this.book.value(part.name);
-          if (typeof value !== 'object') return [known(part)];
-          const source = this.book.source(value.formula, inside.source.usedAt ?? { start: part.start, end: part.end });
-          if (source.formula.declarations.length > 0) return cannot();
-          return this.deeper(part, inside, () => answer(source.formula.result, of, startOf(source)));
+          return saved(part) ?? [known(part)];
         }
-        case 'call': case 'member': return this.askCall(part, of, inside, (one) => answer(one, of, inside), known, cannot);
+        case 'call': case 'member': return saved(part) ?? this.askCall(part, of, inside, (one) => answer(one, of, inside), known, cannot);
         default: return fixed(part) ? [known(part)] : cannot();
       }
     };
@@ -1183,7 +1186,7 @@ class Roller {
       case 'label': return this.canRoll(node.of, env);
       case 'sign': return this.canRoll(node.value, env);
       case 'binary': return this.canRoll(node.left, env) || this.canRoll(node.right, env);
-      case 'member': return this.regions.path(node, env) === null && this.canRoll(node.of, env);
+      case 'member': return this.regions.path(node, env) === null ? this.canRoll(node.of, env) : this.regions.saved(node, env) !== null;
       case 'call': {
         const target = this.regions.target(node, env);
         if (target?.is !== 'notation' || (node.of && this.canRoll(node.of, env))) return true;

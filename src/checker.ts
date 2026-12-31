@@ -9,6 +9,7 @@ import { byPlace } from './errors.ts';
 import type { Change, ErrorCode, FormulaError, Repair } from './errors.ts';
 import { BY_NAME, FUNCTIONS, functionsByName, infoOf, nameKey } from './functions.ts';
 import type { FunctionInfo, ParameterInfo } from './functions.ts';
+import { asMember, pathOf } from './calls.ts';
 import { read } from './reader.ts';
 import { calculate, rounded } from './values.ts';
 import type { Arithmetic } from './values.ts';
@@ -211,7 +212,7 @@ class Checker {
 
   private program({ declarations, result }: Program, scope: Scope): Shape {
     for (const declaration of declarations) this.addDeclaration(declaration, scope);
-    this.countUses(result, scope);
+    this.countUses(result, scope, result.start);
     return this.shape(result, scope);
   }
 
@@ -219,7 +220,7 @@ class Checker {
     const { name, at, parameters, value } = declaration;
     if (scope.has(name)) this.fail('declaredTwice', at);
     if (!parameters) {
-      this.countUses(value, scope);
+      this.countUses(value, scope, at.start);
       const shape = this.shape(value, scope);
       this.declared.add(nameKey(name));
       scope.add({ name, kind: 'value', shape: asName(shape), declaration });
@@ -236,14 +237,30 @@ class Checker {
       const shape = parameter.kind === 'set' ? ANY_SET : UNKNOWN;
       inside.add({ name: parameter.name, kind: parameter.kind === 'rolled' ? 'rolled' : 'value', shape });
     }
-    this.countUses(value, inside);
+    this.countUses(value, inside, null);
     scope.add({ name, kind: 'definition', shape: this.shape(value, inside), declaration, info });
   }
 
-  /** `x + x` with `x() = 1d6`: two rolls, or one doubled. */
-  private countUses(statement: Node, scope: Scope): void {
-    const uses = new Map<string, { bare: NameNode[]; binding: Binding }>();
-    const count = (node: Node): Map<string, number> => {
+  /**
+   * `x + x` with `x() = 1d6`, or with a saved formula: two rolls, or one doubled. `before` is where another statement can go
+   * in; null in the body of a function, that has only one.
+   */
+  private countUses(statement: Node, scope: Scope, before: number | null): void {
+    /** `called`: its name can have `()`. `once`: a value that already rolled can be in the place of all the uses. */
+    const uses = new Map<string, { readonly bare: Node[]; readonly called: boolean; once: boolean }>();
+    const none = new Map<string, number>();
+    /** `hidden` are the parameters of the lambdas around, and `again` says that the part is rolled many times. */
+    const count = (node: Node, hidden: ReadonlySet<string>, again: boolean): Map<string, number> => {
+      const go = (part: Node): Map<string, number> => count(part, hidden, again);
+      const use = (key: string, called: boolean, canRollOnce: boolean): Map<string, number> => {
+        const known = uses.get(key) ?? { bare: [], called, once: true };
+        known.bare.push(node);
+        known.once &&= canRollOnce && !again;
+        uses.set(key, known);
+        return new Map([[key, 1]]);
+      };
+      /** The key of a saved formula of the program. No name of a formula has this sign. */
+      const saved = (path: string | null): string | null => (path !== null && this.finder.find(path) === 'formula' ? `@${nameKey(path)}` : null);
       const add = (...all: Map<string, number>[]): Map<string, number> => {
         const total = new Map<string, number>();
         for (const one of all) for (const [name, n] of one) total.set(name, (total.get(name) ?? 0) + n);
@@ -256,46 +273,60 @@ class Checker {
       };
       switch (node.type) {
         case 'name': {
-          const binding = node.program ? undefined : scope.get(node.name);
-          if (binding?.kind !== 'definition' && binding?.kind !== 'rolled') return new Map();
           const key = nameKey(node.name);
-          const known = uses.get(key) ?? { bare: [], binding };
-          known.bare.push(node);
-          uses.set(key, known);
-          return new Map([[key, 1]]);
+          if (!node.program && hidden.has(key)) return none;
+          const binding = node.program ? undefined : scope.get(node.name);
+          if (binding) return binding.kind === 'value' ? none : use(key, true, binding.kind === 'definition');
+          const formula = saved(node.name);
+          return formula === null ? none : use(formula, !this.slice(node).includes('"'), true);
         }
-        case 'member':
-          if (node.of.type === 'name' && QUESTIONS.has(nameKey(node.name))) return new Map();
-          return count(node.of);
-        case 'conditional': return add(count(node.test), most([count(node.yes), count(node.no)]));
+        case 'member': {
+          const path = this.pathOf(node, scope, hidden);
+          const formula = saved(path);
+          if (formula !== null) return use(formula, !this.slice(node).includes('"'), true);
+          if (path !== null && this.finder.find(path)) return none;
+          if (QUESTIONS.has(nameKey(node.name)) && (node.of.type === 'name' || (node.of.type === 'member' && saved(this.pathOf(node.of, scope, hidden)) !== null))) return none;
+          return go(node.of);
+        }
+        case 'conditional': return add(go(node.test), most([go(node.yes), go(node.no)]));
+        case 'repeat': return add(go(node.times), count(node.body, hidden, true));
         case 'switch':
-          return add(count(node.value), ...node.cases.flatMap(({ test }) => (test ? childrenOf(test).map(count) : [])), most(node.cases.map(({ value }) => count(value))));
+          return add(go(node.value), ...node.cases.flatMap(({ test }) => (test ? childrenOf(test).map(go) : [])), most(node.cases.map(({ value }) => go(value))));
         case 'call': {
-          const own = node.form === 'call' && !node.program && scope.get(node.name) ? new Map([[nameKey(node.name), 1]]) : new Map<string, number>();
+          const formula = saved(this.calledPath(node, scope, hidden));
+          if (formula !== null) return new Map([[formula, 1]]);
+          const own = node.form === 'call' && !node.program && scope.get(node.name) ? new Map([[nameKey(node.name), 1]]) : none;
           const info = this.functionOf(node, scope);
           const args = node.args.flatMap(({ name, value }, i) => {
             const at = i + (node.of ? 1 : 0);
             const parameter = info?.parameters.find((one) => (name ? nameKey(one.name) === nameKey(name) : false)) ?? (name ? undefined : info?.parameters[info.kind === 'places' ? at : Math.min(at, 1)] ?? info?.parameters[0]);
             if (value.type === 'name' && (parameter?.takes === 'rolled' || parameter?.takes === 'function')) return [];
-            return isNode(value) ? [count(value)] : childrenOf(value).map(count);
+            const inside = value.type === 'lambda' ? new Set([...hidden, ...value.parameters.map(nameKey)]) : hidden;
+            const parts = value.type === 'lambda' || value.type === 'conditions' ? childrenOf(value) : [value];
+            return parts.map((part) => count(part, inside, again || parameter?.takes === 'rolled'));
           });
-          return add(own, ...(node.of ? [count(node.of)] : []), ...args, ...(node.cases ?? []).map(({ value }) => count(value)));
+          return add(own, ...(node.of ? [go(node.of)] : []), ...args, ...(node.cases ?? []).map(({ value }) => go(value)));
         }
-        case 'block': return new Map();
-        default: return add(...childrenOf(node).map(count));
+        case 'block': return none;
+        default: return add(...childrenOf(node).map(go));
       }
     };
-    for (const [key, n] of count(statement)) {
+    for (const [key, n] of count(statement, new Set(), false)) {
       const use = uses.get(key);
       if (n < 2 || !use) continue;
-      const { bare, binding } = use;
-      const places = bare.map(({ start, end }) => ({ start, end }));
-      const repairs = [repair(...places.map(({ end }) => change(end, end, '()')))];
+      const { bare, called, once } = use;
       const words = new Set((this.text.match(/[\p{L}_][\p{L}\p{M}\p{N}_]*/gu) ?? []).map(nameKey));
       const fresh = ['y', 'z', 'w', 'v'].find((name) => !words.has(name));
-      if (fresh && bare.length === n && binding.kind === 'definition') {
-        repairs.push(repair(change(statement.start, statement.start, `${fresh} = ${bare[0].name}; `), ...places.map(({ start, end }) => change(start, end, fresh))));
-      }
+      /** Another name for it, that is declared before the statement. */
+      const renamed = (declared: string, used: string): Repair[] => {
+        const value = this.slice(bare[0]);
+        const changes = bare.map(({ start, end }) => change(start, end, used));
+        return before === null
+          ? [repair(change(statement.start, statement.start, `{ ${declared} = ${value}; `), ...changes, change(statement.end, statement.end, ' }'))]
+          : [repair(change(before, before, `${declared} = ${value}; `), ...changes)];
+      };
+      const repairs = called ? [repair(...bare.map(({ end }) => change(end, end, '()')))] : fresh ? renamed(`${fresh}()`, `${fresh}()`) : [];
+      if (fresh && bare.length === n && once) repairs.push(...renamed(fresh, fresh));
       // The first change of the second way can be in the place of the second.
       this.fail('definitionUsedTwice', bare[0], repairs.map(({ changes }) => ({ changes: joined(changes) })));
     }
@@ -716,7 +747,8 @@ class Checker {
 
   private memberShape(node: MemberNode, scope: Scope): Shape {
     const key = nameKey(node.name);
-    if (this.programPath(node, scope)) return UNKNOWN;
+    const path = this.pathOf(node, scope);
+    if (path !== null && this.finder.find(path, node)) return UNKNOWN;
     if (QUESTIONS.has(key)) return this.question(node, scope);
     const of = this.shape(node.of, scope);
     if (key === '') return UNKNOWN;
@@ -750,15 +782,21 @@ class Checker {
     return UNKNOWN;
   }
 
-  /** `hp.max`, when the program has a value with this name. */
-  private programPath(node: MemberNode, scope: Scope): boolean {
-    let path = '';
-    let of: Node = node;
-    while (of.type === 'member') {
-      path = `.${of.name}${path}`;
-      of = of.of;
-    }
-    return of.type === 'name' && (of.program || !scope.get(of.name)) && this.finder.find(of.name + path, node) !== undefined;
+  /** `hp.max`, that the program can have a value for. Null when the formula declares what is before the first dot. */
+  private pathOf(node: MemberNode, scope: Scope, hidden?: ReadonlySet<string>): string | null {
+    const path = pathOf(node);
+    return path && (path.program || !(scope.get(path.first) || hidden?.has(nameKey(path.first)))) ? path.name : null;
+  }
+
+  /** The name, or the path, in `attack()` and `hero.attack()`, when it can be a saved formula of the program. */
+  private calledPath(node: CallNode, scope: Scope, hidden?: ReadonlySet<string>): string | null {
+    if (node.form === 'call') return node.program || !(scope.get(node.name) || hidden?.has(nameKey(node.name))) ? node.name : null;
+    return node.form === 'method' && node.of && node.args.length === 0 ? this.pathOf(asMember(node), scope, hidden) : null;
+  }
+
+  private callsSaved(node: CallNode, scope: Scope, at?: Place): boolean {
+    const path = this.calledPath(node, scope);
+    return path !== null && this.finder.find(path, at) === 'formula';
   }
 
   /** `x.max`, that a definition answers with no roll. */
@@ -767,6 +805,8 @@ class Checker {
     const place = { start: node.at.start, end: node.at.end };
     const binding = node.of.type === 'name' && !node.of.program ? scope.get(node.of.name) : undefined;
     if (node.of.type === 'name' && !binding && this.finder.find(node.of.name, node.of) === 'formula') return NUMBER;
+    const path = node.of.type === 'member' ? this.pathOf(node.of, scope) : null;
+    if (path !== null && this.finder.find(path, node.of) === 'formula') return NUMBER;
     if (binding?.kind === 'rolled') return NUMBER;
     if (binding?.kind === 'definition') {
       if (binding.declaration!.parameters!.length > 0) this.fail('definitionWithParameters', node.of);
@@ -800,12 +840,17 @@ class Checker {
         if (node.operator === '+' || node.operator === '-') return known(node.left) && known(node.right);
         if (node.operator === '*') return known(node.left) && known(node.right) && (!this.hasDice(node.left, scope) || !this.hasDice(node.right, scope));
         return node.operator === '/' && known(node.left) && known(node.right) && !this.hasDice(node.right, scope);
+      case 'member': {
+        const path = this.pathOf(node, scope);
+        return path !== null && this.finder.find(path) !== undefined;
+      }
       case 'call': {
+        if (this.callsSaved(node, scope)) return true;
         const simple = question === 'avg' ? ['add'] : ['add', 'atLeast', 'atMost', 'keepHighest', 'keepLowest', 'keepMiddle', 'dropHighest', 'dropLowest'];
         return simple.includes(this.functionOf(node, scope)?.name ?? '') && (node.of ? known(node.of) : node.args.every(({ name, value }) => name !== null || (isNode(value) && known(value))));
       }
       case 'name': {
-        const binding = scope.get(node.name);
+        const binding = node.program ? undefined : scope.get(node.name);
         if (!binding) return true;
         return binding.kind === 'definition' ? known(binding.declaration!.value) : !isRolled(binding.shape);
       }
@@ -815,6 +860,12 @@ class Checker {
 
   /** Whether a part has dice, or a value that came from them. */
   private hasDice(node: Node, scope: Scope): boolean {
+    if (node.type === 'member') {
+      const path = this.pathOf(node, scope);
+      const found = path === null ? undefined : this.finder.find(path);
+      if (found) return found === 'formula';
+    }
+    if (node.type === 'call' && this.callsSaved(node, scope)) return true;
     if (node.type !== 'name') return node.type === 'dice' || node.type === 'table' || node.type === 'block' || childrenOf(node).some((part) => this.hasDice(part, scope));
     const binding = node.program ? undefined : scope.get(node.name);
     return binding ? binding.kind !== 'value' || isRolled(binding.shape) || binding.shape.is === 'unknown' : this.finder.find(node.name) === 'formula';
@@ -831,7 +882,11 @@ class Checker {
       return UNKNOWN;
     }
     if (binding?.kind === 'rolled') return UNKNOWN;
-    if (node.form === 'call' && !binding && this.finder.find(node.name, node) === 'formula') return UNKNOWN;
+    if (this.callsSaved(node, scope, node)) {
+      if (node.args.length > 0) this.fail('tooManyArguments', node.args[0], [], { part: node.name, number: 0 });
+      this.visitArguments(node.args, scope);
+      return UNKNOWN;
+    }
     const of = node.of ? this.shape(node.of, scope) : null;
     const info = this.functionOf(node, scope);
     if (!info) {
