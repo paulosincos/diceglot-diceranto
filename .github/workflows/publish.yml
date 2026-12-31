@@ -40,8 +40,8 @@ jobs:
             echo "Tag '$TAG' does not match the version '$VERSION' in package.json." >&2
             exit 1
           fi
-          if [ -n "$(npm view "diceranto@$VERSION" version 2>/dev/null)" ]; then
-            echo "diceranto@$VERSION is on npm already; nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ -n "$(npm view "diceglot-diceranto@$VERSION" version 2>/dev/null)" ]; then
+            echo "diceglot-diceranto@$VERSION is on npm already; nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
           # A pre-release such as 1.2.0-beta.1 must not become `latest`.

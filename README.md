@@ -17,11 +17,11 @@ The simple roll is short and in one line. The same parts make the long one, with
 ## The reader
 
 ```sh
-npm install diceranto@next
+npm install diceglot-diceranto@next
 ```
 
 ```ts
-import { applyRepair, check, parse, textOf } from 'diceranto';
+import { applyRepair, check, parse, textOf } from 'diceglot-diceranto';
 
 parse('2d6 + 3').result.type; // → 'binary'
 

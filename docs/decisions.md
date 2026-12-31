@@ -56,3 +56,4 @@ Each decision has an id, `DT<n>`, that is never used again. Changing one is a ne
 | DT50 | A label cannot be only spaces, and nothing unnamed comes after a named argument of a method | Both were read, and meant nothing that a person would want |
 | DT51 | One die that comes from `at`, `first`, `last` or `each` has `.faces`, `.index` and `.label`, as in `map` | The size of the die that was chosen is a result in some games |
 | DT52 | A repair is given only when it is surely right, and the checker says nothing about what it does not know | A wrong suggestion, or a right formula refused, costs more than a missing one |
+| DT53 | The notation and the repository are `diceranto`, and the npm package is `diceglot-diceranto` | It has the name of the other notations for diceglot, and the specification does not depend on one package |
