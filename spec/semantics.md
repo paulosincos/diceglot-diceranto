@@ -22,7 +22,7 @@ A **piece** is a die, or a calculation that went into a set. It has a value, its
 
 - **Conditions:** true is 1 and false is 0. A number is false when it is 0, and a check when it did not pass. A text, results or nothing are not conditions (`notACondition`).
 - **Decimals:** a number is rounded to 10 places after the point before it is compared, rounded by a function, tested to be whole, or shown. So `0.1 + 0.2 == 0.3` is true.
-- **Texts:** two texts are the same when they are the same as names are, so upper and lower case do not matter. A text in a calculation, or compared with a number, is an error (`textAsNumber`).
+- **Texts:** two texts are the same when they are the same as names are, so upper and lower case do not matter. A text in a calculation, or compared with a number, is an error (`textAsNumber`). In a template and in `note`, a number is written as a result shows it.
 - **Nothing** can only be shown, or go to the left of `??`. Anywhere else it is an error (`nothingThere`).
 
 ### The dice behind a number
@@ -31,17 +31,18 @@ A number remembers the dice whose values make it: in `atk = 1d20crit20 + 5`, `at
 
 - Each die is there once, also in `atk + atk`.
 - The dice of a condition, of an amount or of faces, and of a value that was not chosen, are not there. In `max(1d20, 1d8)` it is only the die that won.
-- `sum` gives a number that forgets its dice.
+- A comparison, `and`, `or`, `not` and `in` give a number with no dice. `count`, `size`, `all` and `any` keep the dice of the set, and a check has the ones of its total.
+- `sum` gives a number that forgets its dice. A program still shows them, but the formula cannot ask for them.
 
 ### Notes
 
-A number can carry notes, texts that go with it to the result and do not change the calculation. In a calculation they are all kept, in the order of the formula. `.note` gives them as one text, with a comma between them, or nothing.
+A number can carry notes, texts that go with it to the result and do not change the calculation. In a calculation they are all kept, in the order of the formula, and each one is there once. `.note` gives them as one text, with a comma between them, or nothing.
 
 ## Dice
 
 - An amount and a number of faces are whole numbers (`notWhole`). The amount is 0 or more, and the faces 1 or more.
 - A die of listed faces takes each one with the chance of its weight. A weight is a whole number, 0 or more, and one of them at least is above 0.
-- The highest and the lowest face of a die are the ones of its numbers.
+- The highest and the lowest face of a die are the ones of its numbers that can fall.
 - A face that is a text is a **symbol**. It is worth 0 in a sum, and the result counts it apart. `sword*2` is the symbol twice, and `shield + sword` is both. As a condition, `"sword"` is true for a die that shows it at least once, so `count` counts dice, and not symbols.
 
 `2d6` is the alias of `[1d6, 1d6]`.
@@ -88,10 +89,13 @@ Operations act from left to right. Each one acts only on the pieces that the one
 
 - Between equal pieces, the first one that fell is kept, or dropped, first.
 - A piece that is out stays in the result, marked.
+- The dice that an operation adds go to the end of the set, in the order in which they fall. A new roll stays in the place of the old one.
+- The values of an operation, as an amount or the number of a condition, are worked out once, before it acts. `highest` and `lowest` look at the pieces as they are then.
 - On results, an operation of the ones [also for lines](functions.md#lists) acts on the lines, by their totals: `(4d6, 3d8)kh1`, `(3 # 1d20 + 5)c>=15`. It does not act inside each line. Every other one is an error (`onlyForDice`).
 - Exploding and rolling again need dice: a set with a piece that is a calculation is an error (`onlyForDice`).
 - An operation of dice on a calculation alone is an error, because it has nothing to choose from (`calculationAsDice`). `(2d20 + 5)kh1` would be the sum of both dice, and what was meant is `2d20kh1 + 5`.
-- A condition that no face of the dice can pass is an error (`impossibleCondition`): `3d6!56` was meant as `3d6!(5, 6)`.
+- A condition that no face of the dice can pass is an error (`impossibleCondition`): `3d6!56` was meant as `3d6!(5, 6)`. This is for what is written in the formula: when a number that was calculated is too high, nothing passes.
+- `highest` and `lowest` are also for lines, by their totals. `first` is only for dice, and `until` has none of the three (`onlyForDice`).
 
 ## Calculations
 
@@ -102,7 +106,7 @@ Operations act from left to right. Each one acts only on the pieces that the one
 | `%` | the rest of a division, with the sign of the divisor: `-7 % 3` is 2 |
 | `^` | a power |
 | `==` `!=` `>` `>=` `<` `<=` | compare two values, and give 1 or 0; between texts, only `==` and `!=` |
-| `x in 2..5` | whether it is between them, both included |
+| `x in 2..5` | whether it is between them, both included, also when it is not whole |
 | `x in (1, 3)` | whether it is one of them; on the right goes a range, a group or a name that holds results (`listAfterIn`) |
 | `and` `or` `not` | give 1 or 0; the right side runs only when the left one does not decide |
 | `a..b` | as a value, the whole numbers from `a` up to `b`, as results; backwards it is an error (`rangeBackwards`) |
@@ -122,7 +126,7 @@ A result that is not a finite number is an error (`notANumber`).
 | `.total` `.target` | the two sides |
 | `.passed` | 1 when it passed, and 0 when it did not |
 | `.margin` | the total less the target; with `<` and `<=`, the target less the total |
-| `.steps` | with `step n`, the margin divided by `n`, cut to a whole number |
+| `.steps` | with `step n`, the margin divided by `n`, cut to a whole number; with no step, nothing |
 
 With no sign, `vs` means `>=`, so an equal value passes. `1d100 vs <= 50` passes at 50 or below.
 
@@ -132,7 +136,7 @@ With no sign, `vs` means `>=`, so an equal value passes. `1d100 vs <= 50` passes
 
 ### `switch`
 
-The first case whose condition is true gives the value, and only that case runs.
+The first case whose condition is true gives the value, and only that case runs. A case that is a text is true for the same text, and for dice that show that symbol.
 
 - When every case is written as a text, the number goes on, with the text as a note. If no case is true, there is no note.
 - When none is, the value of the case takes the place of the number, and `else` is required (`missingElse`).
@@ -273,7 +277,17 @@ The same random numbers give the same result, so the order is part of the notati
 1. Statements run in their order, and a calculation from left to right. The sources of a region come before the rest of it.
 2. In dice, the amount comes first, then the faces, and then each die.
 3. An operation that rolls runs when its turn comes, after all the dice of the set before it.
-4. An explosion, or a new roll, goes in rounds, as at a table: all the dice that pass roll one, in their order, and then the new ones that pass. The `limit` of a set is spent in this order.
+4. What a call receives is worked out from left to right, but for what the function itself rolls.
+5. An explosion, or a new roll, goes in rounds, as at a table: all the dice that pass roll one, in their order, and then the new ones that pass. The `limit` of a set is spent in this order.
+
+### From a random number to a face
+
+Each die uses one random number, from 0 up to 1, that is never 1. This is so also for a die with one face, and for each new roll.
+
+- A die of `n` faces shows the face number `floor(random * n) + 1`.
+- In a list, the faces are in the order of the formula, and each one is there as many times as its weight: `d[1, 2, 3:2]` is a die of the four faces 1, 2, 3 and 3. A range is each of its numbers.
+- `dF` is `d[-1..1]`.
+- A table is a die too, with the faces that the program says.
 
 ## Limits
 
@@ -282,10 +296,13 @@ A formula that passes one of these stops with an error (`limit`). It never goes 
 | What | At most |
 | --- | --- |
 | dice in a formula, with the ones that are rolled again | 10000 |
-| steps of a calculation: each operation, call and line | 100000 |
+| faces of a die, with their weights | 1000000000 |
+| steps of a calculation: each operation, call and line, and each piece that an operation goes through | 100000 |
+| characters of a text that the formula makes | 1000 |
 | lines of a result, all levels together | 100 |
 | tries of `until`, and of each die that explodes or rolls again | 1000 |
 | levels of functions that call themselves | 100 |
+| parts of a calculation inside of each other, with the ones of the functions that it calls | 500 |
 | levels of parentheses, brackets and braces | 50 |
 | characters | 1000 |
 

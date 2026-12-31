@@ -18,6 +18,7 @@ export const PAGES = [
   { from: 'spec/errors.md', to: 'spec/errors.html', name: 'Errors', group: 'Specification' },
   { from: 'docs/decisions.md', to: 'decisions.html', name: 'Decisions', group: 'Project' },
   { from: 'docs/reader.md', to: 'reader.html', name: 'Design of the reader', group: 'Project' },
+  { from: 'docs/roller.md', to: 'roller.html', name: 'Design of the roller', group: 'Project' },
   { from: 'CHANGELOG.md', to: 'changelog.html', name: 'Changelog', group: 'Project' },
 ];
 

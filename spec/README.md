@@ -21,7 +21,7 @@
 
 A **reader** conforms when it reads every formula that the grammar reads, with the same structure, refuses every other text, and gives the codes of the errors.
 
-A **roller** conforms when it is a reader and does what the semantics and the functions say. One that has only [the core](functions.md#the-core) conforms to the core: it reads everything, and says which function it does not have.
+A **roller** conforms when it is a reader and does what the semantics and the functions say. One that has only [the core](functions.md#the-core) conforms to the core: it reads everything, and says which function it does not have (`functionNotHere`), before anything rolls.
 
 A program can add functions and names of its own, and cannot add aliases or change the meaning of anything else here.
 

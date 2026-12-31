@@ -7,9 +7,11 @@
  */
 import { byPlace } from './errors.ts';
 import type { Change, ErrorCode, FormulaError, Repair } from './errors.ts';
-import { BY_NAME, FUNCTIONS, functionsByName, nameKey } from './functions.ts';
+import { BY_NAME, FUNCTIONS, functionsByName, infoOf, nameKey } from './functions.ts';
 import type { FunctionInfo, ParameterInfo } from './functions.ts';
 import { read } from './reader.ts';
+import { calculate, rounded } from './values.ts';
+import type { Arithmetic } from './values.ts';
 import type {
   Argument, BinaryNode, CallNode, Case, Condition, ConditionsNode, Declaration, DiceNode, Formula, LambdaNode, MemberNode, NameNode,
   Node, Place, Program, SwitchNode,
@@ -23,6 +25,13 @@ export interface ProgramNames {
   readonly formulas?: readonly string[];
   readonly tables?: readonly string[];
   readonly functions?: readonly FunctionInfo[];
+}
+
+/** Who knows the names of a program, when there is no list of them. */
+export interface NameFinder {
+  /** What a name is, or undefined when the program does not have it. A name can be a path. */
+  find(name: string, at?: Place): 'value' | 'formula' | undefined;
+  hasTable(name: string): boolean;
 }
 
 /** The limits of a formula that can be seen in its text. */
@@ -145,10 +154,10 @@ function closest(name: string, names: Iterable<string>): string[] {
     .filter(({ far }, _, all) => far > 0 && far <= most && all.every((one) => one.far === 0 || one.far >= far)).slice(0, 2).map(({ other }) => other);
 }
 
-const isWhole = (value: number): boolean => Number.isInteger(Math.round(value * 1e10) / 1e10);
+const isWhole = (value: number): boolean => Number.isInteger(rounded(value));
 
-export function checkMeaning(text: string, formula: Formula, comments: readonly Place[], names: ProgramNames): FormulaError[] {
-  return new Checker(text, names).check(formula, comments);
+export function checkMeaning(text: string, formula: Formula, comments: readonly Place[], names: ProgramNames, finder?: NameFinder): FormulaError[] {
+  return new Checker(text, names, finder).check(formula, comments);
 }
 
 /** What each parameter received. */
@@ -159,18 +168,19 @@ class Checker {
   private readonly errors: FormulaError[] = [];
   private readonly shapes = new Map<Node, Shape>();
   private readonly rollers = new Map<Node, { can: boolean; rolled: NameNode | null }>();
-  private readonly values: ReadonlySet<string>;
-  private readonly formulas: ReadonlySet<string>;
+  private readonly finder: NameFinder;
+  /** Only the functions that the roller of this package has. */
+  private readonly toRoll: boolean;
   private readonly functions: ReadonlyMap<string, FunctionInfo>;
   private readonly names: ProgramNames;
   /** Every name that the formula declares, in any place. */
   private readonly declared = new Set<string>();
 
-  constructor(text: string, names: ProgramNames) {
+  constructor(text: string, names: ProgramNames, finder?: NameFinder) {
     this.text = text;
     this.names = names;
-    this.values = new Set((names.values ?? []).map(nameKey));
-    this.formulas = new Set((names.formulas ?? []).map(nameKey));
+    this.finder = finder ?? finderOf(names);
+    this.toRoll = finder !== undefined;
     this.functions = functionsByName(names.functions ?? []);
   }
 
@@ -216,7 +226,7 @@ class Checker {
       return;
     }
     this.declared.add(nameKey(name));
-    const info = this.infoOf(declaration);
+    const info = infoOf(declaration, this.text);
     // A function sees itself.
     scope.add({ name, kind: 'definition', shape: UNKNOWN, declaration, info });
     const inside = new Scope(scope);
@@ -228,19 +238,6 @@ class Checker {
     }
     this.countUses(value, inside);
     scope.add({ name, kind: 'definition', shape: this.shape(value, inside), declaration, info });
-  }
-
-  /** A function of the formula, described as the ones of the notation are. */
-  private infoOf({ name, parameters }: Declaration): FunctionInfo {
-    const list = parameters ?? [];
-    return {
-      name, aliases: [], stage: 'core', gives: 'unknown', lines: true,
-      kind: list[0]?.kind === 'set' ? 'dice' : list.length === 1 ? 'one' : 'places',
-      parameters: list.map((parameter): ParameterInfo => {
-        const takes = parameter.kind === 'set' ? 'set' : parameter.kind === 'rolled' ? 'rolled' : 'value';
-        return parameter.standard ? { name: parameter.name, takes, standard: this.slice(parameter.standard) } : { name: parameter.name, takes };
-      }),
-    };
   }
 
   /** `x + x` with `x() = 1d6`: two rolls, or one doubled. */
@@ -318,7 +315,7 @@ class Checker {
   private shapeOf(node: Node, scope: Scope): Shape {
     switch (node.type) {
       case 'missing': return UNKNOWN;
-      case 'number': return { is: 'number', value: node.value };
+      case 'number': return this.finite(node.value, node);
       case 'text': return TEXT;
       case 'template':
         for (const part of node.parts) this.shape(part, scope);
@@ -413,8 +410,7 @@ class Checker {
       }
       return binding.kind === 'value' ? binding.shape : asLocal(binding.shape);
     }
-    const key = nameKey(node.name);
-    if (this.values.has(key) || this.formulas.has(key)) return UNKNOWN;
+    if (this.finder.find(node.name, node)) return UNKNOWN;
     this.fail('unknownName', node, this.namesLike(node, scope), { part: node.name });
     return UNKNOWN;
   }
@@ -431,9 +427,8 @@ class Checker {
   }
 
   private tableShape(name: string, node: Place): Shape {
-    const known = (this.names.tables ?? []).map(nameKey);
+    if (this.finder.hasTable(name)) return UNKNOWN;
     const table = name.split('#')[0].trim();
-    if (known.includes(nameKey(name)) || known.includes(nameKey(table))) return UNKNOWN;
     const repairs = closest(table, this.names.tables ?? []).map((other) => repair(change(node.start, node.end, `[[${other}${name.slice(name.split('#')[0].length)}]]`)));
     const inside = this.text.slice(node.start + 2, node.end - 2);
     if (repairs.length === 0 && /[0-9]/.test(inside) && read(inside).errors.length === 0) repairs.push(repair(change(node.start, node.end, inside)));
@@ -587,7 +582,7 @@ class Checker {
         return UNKNOWN;
       }
       if (a.is === 'number' && a.value !== undefined && b.is === 'number' && b.value !== undefined) {
-        return this.finite(calculate(operator, a.value, b.value), node);
+        return this.finite(calculate(operator as Arithmetic, a.value, b.value), node);
       }
       return isRolled(a) || isRolled(b) ? ROLLED : a.is === 'unknown' || b.is === 'unknown' ? UNKNOWN : NUMBER;
     });
@@ -603,7 +598,7 @@ class Checker {
       const swap = repair(change(node.start, node.end, `${this.slice(node.right)}..${this.slice(node.left)}`));
       this.fail('rangeBackwards', node, [swap, repair(change(node.start, node.end, `(${this.slice(node.right)}..${this.slice(node.left)}).reverse`))]);
     }
-    return { is: 'results', line: NUMBER, size: Math.max(0, Math.floor(to.value - from.value) + 1), names: [] };
+    return { is: 'results', line: NUMBER, size: Math.max(0, Math.floor(to.value) - Math.ceil(from.value) + 1), names: [] };
   }
 
   /** `6d10.count >= 8`. */
@@ -721,7 +716,7 @@ class Checker {
 
   private memberShape(node: MemberNode, scope: Scope): Shape {
     const key = nameKey(node.name);
-    if (this.programPath(node)) return UNKNOWN;
+    if (this.programPath(node, scope)) return UNKNOWN;
     if (QUESTIONS.has(key)) return this.question(node, scope);
     const of = this.shape(node.of, scope);
     if (key === '') return UNKNOWN;
@@ -756,14 +751,14 @@ class Checker {
   }
 
   /** `hp.max`, when the program has a value with this name. */
-  private programPath(node: MemberNode): boolean {
+  private programPath(node: MemberNode, scope: Scope): boolean {
     let path = '';
     let of: Node = node;
     while (of.type === 'member') {
       path = `.${of.name}${path}`;
       of = of.of;
     }
-    return of.type === 'name' && this.values.has(nameKey(of.name + path));
+    return of.type === 'name' && (of.program || !scope.get(of.name)) && this.finder.find(of.name + path, node) !== undefined;
   }
 
   /** `x.max`, that a definition answers with no roll. */
@@ -771,7 +766,7 @@ class Checker {
     const key = nameKey(node.name);
     const place = { start: node.at.start, end: node.at.end };
     const binding = node.of.type === 'name' && !node.of.program ? scope.get(node.of.name) : undefined;
-    if (node.of.type === 'name' && !binding && this.formulas.has(nameKey(node.of.name))) return NUMBER;
+    if (node.of.type === 'name' && !binding && this.finder.find(node.of.name, node.of) === 'formula') return NUMBER;
     if (binding?.kind === 'rolled') return NUMBER;
     if (binding?.kind === 'definition') {
       if (binding.declaration!.parameters!.length > 0) this.fail('definitionWithParameters', node.of);
@@ -780,6 +775,7 @@ class Checker {
     }
     const of = this.shape(node.of, scope);
     if (of.is === 'unknown') return UNKNOWN;
+    if (of.is === 'results' && of.names.some((name) => nameKey(name) === key)) return of.line;
     const alias = key === 'max' ? 'kh' : 'kl';
     const repairs: Repair[] = [];
     if (key !== 'avg') {
@@ -795,15 +791,15 @@ class Checker {
     const known = (part: Node): boolean => this.answers(part, question, scope);
     switch (node.type) {
       case 'number': case 'missing': return true;
-      case 'dice': return !node.amount || !containsDice(node.amount);
+      case 'dice': return !node.amount || !this.hasDice(node.amount, scope);
       case 'group': return node.items.length === 1 && known(node.items[0].value);
       case 'set': return node.items.every(known);
       case 'sign': return known(node.value);
       case 'label': return known(node.of);
       case 'binary':
         if (node.operator === '+' || node.operator === '-') return known(node.left) && known(node.right);
-        if (node.operator === '*') return known(node.left) && known(node.right) && (!containsDice(node.left) || !containsDice(node.right));
-        return node.operator === '/' && known(node.left) && known(node.right) && !containsDice(node.right);
+        if (node.operator === '*') return known(node.left) && known(node.right) && (!this.hasDice(node.left, scope) || !this.hasDice(node.right, scope));
+        return node.operator === '/' && known(node.left) && known(node.right) && !this.hasDice(node.right, scope);
       case 'call': {
         const simple = question === 'avg' ? ['add'] : ['add', 'atLeast', 'atMost', 'keepHighest', 'keepLowest', 'keepMiddle', 'dropHighest', 'dropLowest'];
         return simple.includes(this.functionOf(node, scope)?.name ?? '') && (node.of ? known(node.of) : node.args.every(({ name, value }) => name !== null || (isNode(value) && known(value))));
@@ -817,6 +813,13 @@ class Checker {
     }
   }
 
+  /** Whether a part has dice, or a value that came from them. */
+  private hasDice(node: Node, scope: Scope): boolean {
+    if (node.type !== 'name') return node.type === 'dice' || node.type === 'table' || node.type === 'block' || childrenOf(node).some((part) => this.hasDice(part, scope));
+    const binding = node.program ? undefined : scope.get(node.name);
+    return binding ? binding.kind !== 'value' || isRolled(binding.shape) || binding.shape.is === 'unknown' : this.finder.find(node.name) === 'formula';
+  }
+
   private callShape(node: CallNode, scope: Scope): Shape {
     const binding = node.form === 'alias' || node.program ? undefined : scope.get(node.name);
     if (binding?.kind === 'value' && node.form === 'call') {
@@ -828,7 +831,7 @@ class Checker {
       return UNKNOWN;
     }
     if (binding?.kind === 'rolled') return UNKNOWN;
-    if (node.form === 'call' && !binding && this.formulas.has(nameKey(node.name))) return UNKNOWN;
+    if (node.form === 'call' && !binding && this.finder.find(node.name, node) === 'formula') return UNKNOWN;
     const of = node.of ? this.shape(node.of, scope) : null;
     const info = this.functionOf(node, scope);
     if (!info) {
@@ -906,6 +909,13 @@ class Checker {
       if (parameters.length === 0 && unnamed.length > 0) this.fail('tooManyArguments', unnamed[0], [], { part: info.name, number: 0 });
     }
     if (node.form === 'alias') return bound;
+    // A condition, or a function with no name, where something else goes.
+    for (const { name, takes } of parameters) {
+      for (const { value } of bound.get(name) ?? []) {
+        if ((value.type === 'conditions' && takes !== 'condition') || (value.type === 'lambda' && takes !== 'function')) this.fail('unexpected', value);
+        else if (takes === 'function' && value.type !== 'lambda' && value.type !== 'name' && value.type !== 'missing') this.fail('unexpected', value);
+      }
+    }
     parameters.forEach((parameter, i) => {
       const given = bound.has(parameter.name) || (i === 0 && node.of !== null) || (parameter.takes === 'cases' && node.cases !== null);
       // One that already has another error for the same argument does not need this one.
@@ -1013,6 +1023,7 @@ class Checker {
 
   /** What a call gives, with everything that it received. */
   private applied(node: CallNode, info: FunctionInfo, scope: Scope, of: Shape | null): Shape {
+    if (this.toRoll && info.stage === 'later') this.fail('functionNotHere', node.at, [], { part: info.name });
     const bound = this.bind(node, info, scope);
     const shapes = new Map<string, { node: Node; shape: Shape }[]>();
     const [first] = info.parameters;
@@ -1103,7 +1114,7 @@ class Checker {
     if (node.form === 'call' && main.some(({ node: { type }, node: one }) => type === 'binary' && COMPARATORS.has((one as BinaryNode).operator))) return UNKNOWN;
     let set: Shape;
     const [only] = main;
-    if (main.length === 1 && only.shape.is === 'results' && isMethod) return this.ofLines(node, info, only.shape);
+    if (main.length === 1 && only.shape.is === 'results' && (isMethod || info.lines)) return this.ofLines(node, info, only.node, only.shape);
     if (main.length === 1 && only.shape.is !== 'results') {
       set = only.shape;
       if (set.is === 'number') {
@@ -1116,7 +1127,9 @@ class Checker {
         return UNKNOWN;
       }
     } else {
-      set = this.setShape(main);
+      const joined = this.setShape(main);
+      // Each line goes in as one piece, with its total.
+      set = joined.is === 'set' && main.some(({ shape }) => shape.is === 'results') ? { ...joined, calculations: true, faces: null } : joined;
     }
     if (set.is !== 'set') return UNKNOWN;
     if (ROLLS_AGAIN.test(info.name) && set.calculations) {
@@ -1148,7 +1161,7 @@ class Checker {
   }
 
   /** An operation on the lines of results. */
-  private ofLines(node: CallNode, info: FunctionInfo, results: ResultsShape): Shape {
+  private ofLines(node: CallNode, info: FunctionInfo, main: Node, results: ResultsShape): Shape {
     if (!info.lines) {
       const { of } = node;
       const alias = this.text.slice(node.at.start, node.end);
@@ -1159,7 +1172,7 @@ class Checker {
       return UNKNOWN;
     }
     if (results.line.is === 'results' && info.gives !== 'piece' && !['slice', 'reverse', 'size', 'each'].includes(info.name)) {
-      this.fail('lineWithLines', node.of!);
+      this.fail('lineWithLines', main);
       return UNKNOWN;
     }
     if (!FUNCTIONS.includes(info)) return UNKNOWN;
@@ -1168,7 +1181,7 @@ class Checker {
       case 'piece': {
         if (info.name === 'reduce') return UNKNOWN;
         // The sets, sequences and groups that a roll can have or not.
-        return results.line.is === 'unknown' && node.of && this.canBeEmpty(node.of) ? { is: 'maybe', some: UNKNOWN } : results.line;
+        return results.line.is === 'unknown' && this.canBeEmpty(main) ? { is: 'maybe', some: UNKNOWN } : results.line;
       }
       case 'same': return { ...results, size: /^(map|sortUp|sortDown|reverse)$/.test(info.name) ? results.size : null };
       default: return results;
@@ -1326,6 +1339,16 @@ class Checker {
   }
 }
 
+/** The names of a program that gives them in lists. */
+function finderOf({ values = [], formulas = [], tables = [] }: ProgramNames): NameFinder {
+  const all = new Map([...values.map((name) => [nameKey(name), 'value'] as const), ...formulas.map((name) => [nameKey(name), 'formula'] as const)]);
+  const known = new Set(tables.map(nameKey));
+  return {
+    find: (name) => all.get(nameKey(name)),
+    hasTable: (name) => known.has(nameKey(name)) || known.has(nameKey(name.split('#')[0].trim())),
+  };
+}
+
 /** A count, or a sum: a number with nothing to choose from. */
 const NUMBER_WITH_DICE: Shape = { is: 'number', dice: true };
 
@@ -1357,22 +1380,7 @@ function merged(a: Shape, b: Shape): Shape {
   return a.is === b.is && a.is !== 'results' ? a : UNKNOWN;
 }
 
-function calculate(operator: BinaryNode['operator'], a: number, b: number): number {
-  switch (operator) {
-    case '+': return a + b;
-    case '-': return a - b;
-    case '*': return a * b;
-    case '/': return a / b;
-    case '%': return a - b * Math.floor(a / b);
-    default: return a ** b;
-  }
-}
-
 const hasFace = (faces: FacesShape, value: number): boolean => faces.numbers.some(({ from, to }) => value >= from && value <= to);
-
-function containsDice(node: Node): boolean {
-  return node.type === 'dice' || node.type === 'name' || childrenOf(node).some(containsDice);
-}
 
 /** `c.passed`: after what can have a member. */
 function wrapMember(node: Node, members: readonly string[]): Repair[] {
