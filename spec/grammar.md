@@ -16,22 +16,14 @@ The grammar is a parsing expression grammar (PEG). The blocks marked `peg` in th
 
 The first choice that matches wins, so a text has one reading or none.
 
-## Before reading
+A reader has to remember what it already read in each place (a "packrat" reader). Without it, nested parentheses take a time that grows many times at each level.
 
-A reader changes the text in two ways first:
+## Characters
 
-1. It is put in the Unicode form NFC.
-2. The signs that phones and editors write by themselves become the plain ones, also inside a text or a label:
-
-| Written | Read as |
-| --- | --- |
-| `−` `–` | `-` |
-| `×` | `*` |
-| `÷` | `/` |
-| `≥` `≤` `≠` | `>=` `<=` `!=` |
-| `“` `”` | `"` |
-
-Upper and lower case are the same everywhere, except in texts and in labels, which are shown as they were written.
+- Upper and lower case are the same everywhere. Texts and labels are shown as they were written.
+- Two names are the same when they are equal after the Unicode form NFC and the simple change to lower case, with the rules of no language.
+- The signs that phones and editors write by themselves are read as the plain ones: `−` and `–` as `-`, `×` as `*`, `÷` as `/`, `≥` `≤` `≠` as `>=` `<=` `!=`, and the quotes `“ ”`, `„ “` and `« »` as `" "`. Inside a text or a label they stay as they are.
+- The text is not changed before it is read, so the place of an error is in the text as it was written.
 
 ## A formula
 
@@ -39,8 +31,9 @@ Upper and lower case are the same everywhere, except in texts and in labels, whi
 Formula     <- _ (Title _ ':' _)? Program _ End
 Program     <- (Declaration _ ';' _)* Expression (_ ';')?
 Declaration <- NewName Parameters? _ '=' !'=' !'>' _ Expression
-Parameters  <- '(' _ (Parameter (_ ',' _ Parameter)*)? _ ')'
-Parameter   <- '[' _ NewName _ ']' Default? / NewName '(' _ ')' / NewName Default?
+Parameters  <- '(' _ (SetName (_ ',' _ SetName)* (_ ',' _ Parameter)* / Parameter (_ ',' _ Parameter)*)? _ ')'
+SetName     <- '[' _ NewName _ ']'
+Parameter   <- NewName '(' _ ')' / NewName Default?
 Default     <- _ ':' _ Expression
 Title       <- Text / Word
 End         <- !.
@@ -73,17 +66,22 @@ And         <- Not (_ 'and' EndWord _ Not)*
 Not         <- 'not' EndWord _ Not / Comparison
 Comparison  <- Range (_ (Compare / Within / Check))?
 Compare     <- Comparator _ Range
-Within      <- 'in' EndWord _ Range
+Within      <- 'in' EndWord _ !Span Range
 Check       <- 'vs' EndWord _ (Order _)? Range (_ 'step' EndWord _ Range)?
 Range       <- Sum (_ '..' _ Sum)?
-Sum         <- Product (_ [+\-] _ Product)*
-Product     <- Unary (_ ('*' / '/' ![/*] / '%') _ Unary)*
-Unary       <- [+\-] _ Unary / Power
+Sum         <- Product (_ ('+' / Minus) _ Product)*
+Product     <- Unary (_ (Times / Over / '%') _ Unary)*
+Unary       <- ('+' / Minus) _ Unary / Power
 Power       <- Value (_ '^' _ Unary)?
-Comparator  <- '==' / '!=' / Order
-Order       <- '>=' / '<=' / '>' / '<'
+Comparator  <- '==' / '!=' / '≠' / Order
+Order       <- '>=' / '<=' / '≥' / '≤' / '>' / '<'
+Minus       <- '-' / '−' / '–'
+Times       <- '*' / '×'
+Over        <- '/' ![/*] / '÷'
 Cases       <- '{' _ Case (_ ',' _ Case)* (_ ',')? _ '}'
-Case        <- ('else' EndWord / Condition) _ ':' _ Expression
+Case        <- ('else' EndWord / CaseTest) _ ':' _ Expression
+CaseTest    <- Comparator _ Range / ('even' / 'odd') EndWord / !Span Range
+Span        <- Loose _ Minus _ Loose !WordChar
 ```
 
 | Formula | It is the same as |
@@ -96,7 +94,7 @@ Case        <- ('else' EndWord / Condition) _ ':' _ Expression
 | `1d20 >= 15 ? 2d6 + 3 : 0` | `(1d20 >= 15) ? (2d6 + 3) : 0` |
 | `1d6 in 2..5` | `1d6 in (2..5)` |
 
-Two comparisons do not follow each other: `1 < 2 < 3` is refused.
+Two comparisons do not follow each other: `1 < 2 < 3` is refused. So is `7-9` as a case or after `in`: books write a range like that, and here it would be -2. The range is `7..9`.
 
 ## Values
 
@@ -109,7 +107,7 @@ Member      <- '.' !'.' ('score' EndWord _ Cases / (Word / Text) (Arguments Suff
 Group       <- '(' _ GroupItem (_ ',' _ GroupItem)* _ ')'
 GroupItem   <- (Title _ ':' _)? Expression
 Set         <- '[' !'[' _ Expression (_ ',' _ Expression)* _ ']'
-Call        <- Name Arguments
+Call        <- ('@' Word / !(Reserved EndWord) Word) Arguments
 Block       <- '{' _ Program _ '}'
 Table       <- '[[' !(_ ']') [^\[\]\n]+ ']]'
 ProgramName <- '@' (Text / Word)
@@ -133,7 +131,7 @@ Dice        <- (Digits / Group) 'd' Faces / 'd' !('f' WordChar) Faces
 Faces       <- '%' / 'f' / Digits / '(' _ Expression _ ')' / '[' _ Face (_ ',' _ Face)* _ ']'
 Face        <- FaceValue (_ ':' _ Weight)?
 FaceValue   <- Whole _ '..' _ Whole / FaceTerm (_ '+' _ FaceTerm)*
-FaceTerm    <- Whole / '(' _ Expression _ ')' / (Text / Word) (_ '*' _ Digits)?
+FaceTerm    <- Whole / '(' _ Expression _ ')' / (Text / Word) (_ Times _ Digits)?
 Weight      <- Digits / '(' _ Expression _ ')'
 ```
 
@@ -155,10 +153,10 @@ A word that starts with `d` and is not a die is a name: `dex`, `damage`, `dForce
 
 ## Aliases of operations
 
-An alias goes right after dice, a set, a group or a call, with no space. [Functions](functions.md#aliases) has the full name of each one.
+An alias goes right after dice, a set, a group or a call, with no space. After a name it cannot be glued, since `xkh1` is another name: `(x)kh1` or `x.kh(1)`. [Functions](functions.md#aliases) has the full name of each one.
 
 ```peg
-Suffixes    <- Suffix* CountSuffix?
+Suffixes    <- ((Suffix+ CountSuffix? / CountSuffix) !(_ '..'))?
 Suffix      <- ('kh' / 'kl' / 'km' / 'dh' / 'dl') Amount?
              / 'k' Comparator Bound / 'k' Amount / 'k' Open
              / '!' '!'? 'p'? 'o'? !'=' (Target / Open)
@@ -170,7 +168,8 @@ Suffix      <- ('kh' / 'kl' / 'km' / 'dh' / 'dl') Amount?
 CountSuffix <- 'c' Target ('f' Target)?
 Amount      <- Digits / '(' _ Expression _ ')'
 Bound       <- Signed / '(' _ Expression _ ')'
-Target      <- Comparator Bound / '(' _ Listed (_ ',' _ Listed)* _ ')' / Digits
+Target      <- Comparator Bound / Targets / Digits '..' Digits / Digits
+Targets     <- '(' _ Listed (_ ',' _ Listed)* _ ')'
 Open        <- !(_ Comparator)
 ```
 
@@ -181,7 +180,9 @@ Open        <- !(_ Comparator)
 | `4d6k>3` | keeps the dice above 3 |
 | `3d6!` | explodes on the highest face |
 | `3d6!>=5` | explodes on 5 or more |
+| `3d6!4..6` | explodes from 4 to 6 |
 | `3d6!(3, 6)` | explodes on 3 and on 6 |
+| `4dFr(-1)` | a number below 0 goes in parentheses |
 | `3d6!!po` | compound, penetrating and once |
 | `2d6ro<3` | rolls again once, when it is below 3 |
 | `6d10c>=8f1` | counts, and takes the failures away |
@@ -197,17 +198,19 @@ Open        <- !(_ Comparator)
 
 ```peg
 Condition     <- Comparator _ Range / ConditionWord / Range
-ConditionWord <- ('even' / 'odd' / 'highest' / 'lowest' / 'first') EndWord
-Listed        <- (Comparator _)? Loose &(_ [,)]) / Condition
+ConditionWord <- ('even' / 'odd' / 'highest' / 'lowest' / 'first') EndWord !'('
+Listed        <- (Comparator _ Edge / Edge (_ '..' _ Edge)?) &(_ [,)]) / Condition
+Edge          <- Minus? Loose
 ```
 
-A condition is written in the same way in an alias, in a call and in the cases of `switch` and `score`:
+A condition is written in the same way in an alias, in a call and in the cases of `switch` and `score`. The words about dice, `highest`, `lowest` and `first`, are only for dice, and not for cases.
 
 | Condition | It is true for |
 | --- | --- |
 | a number, `6` | what is equal to it |
 | a comparison, `>= 5` | what passes it |
-| a range, `3..5` | what is in it, both ends included |
+| a range, `3..5` | what is between its ends, both included |
+| a text, `"sword"` | a die that shows that symbol at least once |
 | `even`, `odd` | even numbers, odd numbers |
 | `highest`, `lowest` | the dice with the highest, or the lowest, value of the roll |
 | `first` | what is equal to the first result of the same die |
@@ -216,8 +219,9 @@ A condition is written in the same way in an alias, in a call and in the cases o
 
 ```peg
 Arguments   <- '(' _ (Argument (_ ',' _ Argument)*)? _ ')'
-Argument    <- (Word _ ':' _)? (Comparator _ Range / ConditionWord / Lambda / Expression)
-Lambda      <- (Name / '(' _ Name (_ ',' _ Name)* _ ')') _ '=>' _ Expression
+Argument    <- Word _ ':' _ (ArgValue / Targets) / ArgValue
+ArgValue    <- Comparator _ Range / ConditionWord / Lambda / Expression &(_ [,)])
+Lambda      <- (NewName / '(' _ NewName (_ ',' _ NewName)* _ ')') _ '=>' _ Expression
 ```
 
 | Formula | The call |
@@ -225,6 +229,8 @@ Lambda      <- (Name / '(' _ Name (_ ',' _ Name)* _ ')') _ '=>' _ Expression
 | `keepHighest(2d6, 1d8, amount: 2)` | with a named argument |
 | `[2d6, 1d8].keepHighest(2)` | as a method |
 | `count(6d10, >= 8, fail: 1)` | with a condition |
+| `count(6d10, on: (1, >= 8))` | with several, and any of them is enough |
+| `@bless(3)` | of a function of the program |
 | `4d6.map(x => min(x + 1, 6))` | with a function that has no name |
 | `6d10.score { 10: 2, >= 6: 1, 1: -1 }` | `score` takes cases |
 
@@ -233,8 +239,9 @@ The parenthesis of a call is glued to the name.
 ## Texts, labels and comments
 
 ```peg
-Text        <- '"' ('\\' . / [^"\\])* '"'
-Template    <- '$"' ('\\' . / '{' _ Expression _ '}' / [^"\\{}])* '"'
+Text        <- '"' ('\\' ["\\] / [^"\\])* '"' / '“' [^”]* '”' / '„' [^“”]* [“”] / '«' [^»]* '»'
+Template    <- '$"' (Inside / [^"\\{}])* '"' / '$“' (Inside / [^”\\{}])* '”'
+Inside      <- '\\' ["\\{}] / '{' _ Expression _ '}'
 Label       <- '[' !'[' !(_ [+\-(]* 'd'? [0-9]) [^\[\]\n]+ ']'
 _           <- (Space / Comment)*
 Space       <- [ \t\r\n\u00A0]
@@ -246,7 +253,8 @@ Comment     <- '/*' (!'*/' .)* '*/' / '//' !([ \t]* [+\-(]* [0-9]) [^\n]*
 | `2d6[fire] + 1d8[cold]` | labels of parts |
 | `1d20 + 5 // stealth` | a comment, to the end of the line |
 | `1d20 /* a note */ + 5` | a comment in the middle |
-| `d = 2d6; $"{d} of fire"` | a text with results |
+| `dmg = 2d6; $"{dmg} of fire"` | a text with results |
+| `"a \"quote\""` | `\` goes before a quote, a `\`, and the braces of a template, and before nothing else |
 
 - A label cannot start as a number or a die: `r[1]` looks like an index, and `2d6 [1d6]` like a roll.
 - A comment with `//` cannot start with a number, because `7 // 2` looks like a division. `/* 2nd attack */` can.
@@ -255,10 +263,11 @@ Comment     <- '/*' (!'*/' .)* '*/' / '//' !([ \t]* [+\-(]* [0-9]) [^\n]*
 ## Names and numbers
 
 ```peg
-Name          <- !(Reserved EndWord) Word
-NewName       <- !(Reserved EndWord) !('d' [0-9]) !('df' EndWord) Word
-Reserved      <- 'and' / 'or' / 'not' / 'in' / 'vs' / 'step' / 'switch' / 'else'
-               / 'even' / 'odd' / 'highest' / 'lowest' / 'first'
+Name          <- !((Reserved / PlaceWord) EndWord) Word
+NewName       <- !('d' [0-9]) !('df' EndWord) Name
+Reserved      <- 'and' / 'or' / 'not' / 'in' / 'vs' / 'switch' / 'else' / 'd'
+               / 'if' / 'then' / 'for' / 'while' / 'return' / 'let' / 'var' / 'true' / 'false' / 'nothing'
+PlaceWord     <- 'even' / 'odd' / 'highest' / 'lowest' / 'first' / 'step'
 Word          <- [\p{L}_] WordChar*
 WordChar      <- [\p{L}\p{M}\p{N}_]
 EndWord       <- !WordChar
@@ -269,6 +278,8 @@ Whole         <- '-'? Digits
 Digits        <- [0-9]+
 ```
 
-- A reserved word can still be a member or a label: `r.first`.
+- The second line of the reserved words has no use today. They are kept for later, and because someone who knows a programming language can type them.
+- `even`, `odd`, `highest`, `lowest`, `first` and `step` mean something only in their places, so they cannot be variables, and can be functions: `first(3 # 1d6)`. **A new word of the notation is always of this kind**, so that it does not break a saved formula.
+- Any word can be a member or a label: `r.first`. A name of the program that is a reserved word is read with `@`: `@let`.
 - `0.5` needs its zero.
 - **A comma glued between two numbers is refused** in calls, sets, groups and cases, because it can be a decimal comma: `floor(7,5)`. With a space, `floor(7, 5)` has two values. In faces and in the list of an alias, where there is always a list, it can be glued: `d[1,3,5]`, `3d6!(3,6)`.

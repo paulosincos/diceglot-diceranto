@@ -35,8 +35,8 @@ const inColumn = (...names) => all.flatMap(({ page, heading, cells }) =>
   names.flatMap((name) => formulasOf(cells[name]).map((formula) => ({ page, heading, formula }))));
 
 const reads = (formula) => {
-  const { tree, far, text } = parse(rules, formula);
-  assert.ok(tree, `\`${formula}\` is refused at ${far}: "${text.slice(far)}"`);
+  const { tree, far } = parse(rules, formula);
+  assert.ok(tree, `\`${formula}\` is refused at ${far}: "${formula.slice(far)}"`);
   return tree;
 };
 
@@ -63,7 +63,7 @@ test('what the grammar refuses is refused, and what the meaning refuses is read'
   const byGrammar = refused.filter(({ heading }) => heading === 'Refused by the grammar');
   const byMeaning = refused.filter(({ heading }) => heading === 'Refused by the meaning');
   assert.ok(byGrammar.length > 20 && byMeaning.length > 20);
-  for (const { formula } of byGrammar) assert.equal(parse(rules, formula).tree, null, `\`${formula}\` is read`);
+  for (const { formula } of byGrammar) assert.ok(parse(rules, formula).tree === null, `\`${formula}\` is read`);
   for (const { formula } of byMeaning) reads(formula);
 });
 
@@ -72,16 +72,28 @@ test('the codes of the errors are not repeated', () => {
   assert.equal(new Set(codes).size, codes.length);
 });
 
-/** The structure of a formula, without the rules that hold only one other and the parentheses around one value. */
+const SIGNS = { '−': '-', '–': '-', '×': '*', '÷': '/', '≥': '>=', '≤': '<=', '≠': '!=' };
+const plain = (text) => text.toLowerCase().replace(/[−–×÷≥≤≠]/g, (sign) => SIGNS[sign]);
+
+/**
+ * The structure of a formula, with its signs and aliases, and without the spaces, the rules that hold only one other,
+ * and the parentheses around one value.
+ */
 function shapeOf(node) {
-  const parts = node.parts.filter(({ rule, text }) => text !== '' && !['_', 'WordChar'].includes(rule));
-  if (parts.length === 0) return node.text.toLowerCase();
-  const inside = parts.map(shapeOf);
-  const passes = ['Formula', 'Program', 'Expression', 'Conditional', 'Fallback', 'Choice', 'Repeat', 'Or', 'And', 'Comparison',
-    'Range', 'Sum', 'Product', 'Power', 'Value', 'Head', 'Rolled', 'Plain', 'Group', 'GroupItem', 'Number', 'Loose', 'Digits'];
-  if (parts.length === 1 && passes.includes(node.rule)) return inside[0];
-  if (['Not', 'Unary'].includes(node.rule) && !/^(not\b|[-+])/i.test(node.text)) return inside[0];
-  return [node.rule, ...inside];
+  const parts = [];
+  let from = 0;
+  for (const part of node.parts) {
+    const at = node.text.indexOf(part.text, from);
+    const between = plain(node.text.slice(from, at)).trim();
+    if (between !== '') parts.push(between);
+    if (part.rule !== '_' && part.text !== '') parts.push(shapeOf(part));
+    from = at + part.text.length;
+  }
+  const rest = plain(node.text.slice(from)).trim();
+  if (rest !== '') parts.push(rest);
+  if (parts.length === 1) return parts[0];
+  if (node.rule === 'Group' && parts.length === 3) return parts[1];
+  return [node.rule, ...parts];
 }
 
 test('the order of the operators is the one of the table', () => {
@@ -92,6 +104,9 @@ test('the order of the operators is the one of the table', () => {
     const [same] = formulasOf(cells['It is the same as']);
     assert.deepEqual(shapeOf(reads(written)), shapeOf(reads(same)), `${written} and ${same}`);
   }
+  for (const [one, other] of [['1 + 2', '1 - 2'], ['4d6kh3', '4d6kl3'], ['3d6!6', '3d6!=6'], ['1 < 2', '1 <= 2'], ['4d6r1', '4d6ro1']]) {
+    assert.notDeepEqual(shapeOf(reads(one)), shapeOf(reads(other)), `${one} and ${other}`);
+  }
   assert.notDeepEqual(shapeOf(reads('2^3^2')), shapeOf(reads('(2^3)^2')));
   assert.notDeepEqual(shapeOf(reads('-2^2')), shapeOf(reads('(-2)^2')));
   assert.notDeepEqual(shapeOf(reads('3 # 1d20 + 5')), shapeOf(reads('(3 # 1d20) + 5')));
@@ -99,13 +114,48 @@ test('the order of the operators is the one of the table', () => {
 
 test('the signs of phones and editors are the plain ones', () => {
   assert.deepEqual(shapeOf(reads('4d6 ≥ 3 − 1')), shapeOf(reads('4d6 >= 3 - 1')));
+  assert.deepEqual(shapeOf(reads('2d6 × 3 ÷ 2')), shapeOf(reads('2d6 * 3 / 2')));
   reads('“Sneak attack”: 2d6 × 2');
+  reads('(1d6).note("the “best” one")');
 });
 
-test('every alias of the grammar is in the table of the functions', () => {
-  const known = new Set(formulasOf(all.filter(({ heading }) => heading === 'Aliases').map(({ cells }) => cells.Alias).join(' ')));
-  for (const alias of ['kh', 'kl', 'km', 'dh', 'dl', 'k', '!', '!!', '!p', '!!p', 'r', 'u', 'o', 'mi', 'ma', 'crit', 'fumble', 'sa', 'sd', 'c', 'f']) {
-    assert.ok(known.has(alias), `${alias} has no function`);
+/** The texts of a rule, and of the rules that it uses, up to `stop`. */
+function textsOf(node, stop) {
+  if (node.type === 'text') return [node.text];
+  if (node.type === 'rule') return stop.includes(node.name) ? [] : textsOf(rules[node.name], stop);
+  if (node.type === 'not' || node.type === 'and') return [];
+  return [node.of ?? []].flat().flatMap((of) => textsOf(of, stop));
+}
+
+test('the aliases of the grammar are the ones in the table of the functions', () => {
+  const stop = ['Amount', 'Bound', 'Target', 'Open', 'Comparator'];
+  const grammar = new Set([...textsOf(rules.Suffix, stop), ...textsOf(rules.CountSuffix, stop)].flatMap((alias) => {
+    return { ro: ['r', 'o'], uo: ['u', 'o'] }[alias] ?? [alias];
+  }));
+  const table = new Set(all.filter(({ page, heading }) => page === 'functions.md' && heading === 'Aliases')
+    .flatMap(({ cells }) => formulasOf(cells.Alias)).filter((alias) => alias !== '#')
+    .flatMap((alias) => (/^!/.test(alias) ? [...alias] : [alias])));
+  assert.deepEqual([...grammar].sort(), [...table].sort());
+  const named = all.filter(({ page, heading }) => page === 'functions.md' && heading === 'Aliases').flatMap(({ cells }) => formulasOf(cells.Function).slice(0, 1));
+  assert.equal(new Set(named).size, named.length, 'two aliases have the same function');
+});
+
+const signatures = all.filter(({ page, cells }) => page === 'functions.md' && cells.Function && cells.Formula !== undefined && cells['What it does'])
+  .flatMap(({ cells }) => formulasOf(cells.Function)).map((text) => /^(\w+)\(/.exec(text)[1]);
+
+test('every function can be called, and has one kind', () => {
+  assert.ok(signatures.length > 80);
+  for (const name of signatures) reads(`${name}(1)`);
+  const kinds = all.filter(({ page, heading }) => page === 'functions.md' && heading === 'Kinds').flatMap(({ cells }) => formulasOf(cells.Functions));
+  assert.equal(new Set(kinds).size, kinds.length);
+  assert.deepEqual([...kinds].sort(), [...signatures].sort());
+});
+
+test('every code that a page names is in the tables of the errors', () => {
+  const codes = new Set(inColumn('Code').map(({ formula }) => formula));
+  codes.add('functionNotHere');
+  for (const [page, text] of Object.entries(pages)) {
+    for (const [, code] of text.matchAll(/\(`([a-z]+[A-Z]\w*|limit)`\)/g)) assert.ok(codes.has(code), `${page} names ${code}`);
   }
 });
 

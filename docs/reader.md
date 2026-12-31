@@ -10,11 +10,13 @@ A plan for the code, which does not exist yet. The reader serves two: the engine
 | A mistake | stops at the first error | goes on after it, and gives them all |
 | Output | the tree | the tree with holes, the errors, and what fits at the cursor |
 
+It remembers what it read in each place, and stops at the limits of characters and of levels before it goes too deep.
+
 There is one reader. The strict use is the same reading, that fails when there is an error. A formula has the same tree in both.
 
 ## What the reader gives
 
-- **Places.** Every node and every error has `start` and `end`, in the text as it was written, and not after `≥` became `>=`. They count as the strings of JavaScript do.
+- **Places.** Every node and every error has `start` and `end`, in the text as it was written. They count as the strings of JavaScript do.
 - **Holes.** A part that is missing is a node of the type `missing`, with the place where it goes. `keepHighest(4d6, ` is a call with one argument and a hole.
 - **Errors with a repair.** An error has its code, its place, its values, and the changes that fix it, each one as a place and a new text. When there are two ways, as in `damage + damage`, it has both, and never chooses one.
 

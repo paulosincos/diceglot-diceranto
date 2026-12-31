@@ -14,6 +14,8 @@ Rules for coding agents and for people.
 - Change the specification first, and the code after it.
 - The `peg` blocks of `spec/grammar.md` are the grammar. There is no copy of it.
 - In a table, the tests read the formulas in the columns `Formula`, `Refused`, `Write` and `It is the same as`. A new rule needs an example in one of them.
+- The results of dice in the tables are worked out by hand, and no test checks them until there is a roller. Work them out twice.
+- A new error needs its row in `spec/errors.md`, with what is refused and what to write.
 - Changing a decision is a new one that names the old id. The ids are not used again.
 - What can mean two things is refused, with a suggestion in `spec/errors.md`.
 - One word has one meaning in all of the notation, also in the names of arguments.

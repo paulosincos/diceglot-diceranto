@@ -2,7 +2,9 @@
 
 This page says what a formula does, once [the grammar](grammar.md) has read it.
 
-In the tables with a column of dice, those are the numbers that fall, in the order of [the draws](#the-order-of-the-draws).
+In the tables with a column of dice, those are the numbers that fall, in the order of [the draws](#the-order-of-the-draws). The names in parentheses, as (`notWhole`), are the codes of [the errors](errors.md).
+
+**What this page does not define is an error**, and never a choice of the program. An error can get a meaning later, and no saved formula breaks.
 
 ## Values
 
@@ -12,23 +14,35 @@ In the tables with a column of dice, those are the numbers that fall, in the ord
 | text | a sequence of characters |
 | set | pieces in order; as a number, the sum of the pieces that are kept |
 | results | a list of values, each one a **line**; a line can have a name |
-| check | what `vs` gives: a total, and whether it passed |
+| check | what `vs` gives: a total, a target, and whether it passed |
 | definition | a calculation that was not rolled yet |
 | nothing | what is missing, such as the first pair of a roll with no pairs |
 
-A **piece** is a die, or a calculation that went into a set. It has a value, its faces when it is a die, its place in the set, a label, and marks: out, critical, fumble.
+A **piece** is a die, or a calculation that went into a set. It has a value, its faces when it is a die, its place in the set, labels, and marks: out, critical, fumble.
 
-- True is 1 and false is 0. As a condition, 0 is false and any other number is true.
-- A text or nothing in a calculation is an error. `??` gives a value in the place of nothing.
-- A number remembers the dice that it came from: in `atk = 1d20crit20 + 5`, `atk.dice` is the set of them, and `atk.isCritical` asks whether one that is kept has the mark. Only `sum` gives a number that forgets them.
+- **Conditions:** true is 1 and false is 0. A number is false when it is 0, and a check when it did not pass. A text, results or nothing are not conditions (`notACondition`).
 - **Decimals:** a number is rounded to 10 places after the point before it is compared, rounded by a function, tested to be whole, or shown. So `0.1 + 0.2 == 0.3` is true.
-- A number can carry a **note**, a text that goes with it to the result and does not change the calculation.
+- **Texts:** two texts are the same when they are the same as names are, so upper and lower case do not matter. A text in a calculation, or compared with a number, is an error (`textAsNumber`).
+- **Nothing** can only be shown, or go to the left of `??`. Anywhere else it is an error (`nothingThere`).
+
+### The dice behind a number
+
+A number remembers the dice whose values make it: in `atk = 1d20crit20 + 5`, `atk.dice` is the set of them, and `atk.isCritical` asks whether one that is kept has the mark.
+
+- Each die is there once, also in `atk + atk`.
+- The dice of a condition, of an amount or of faces, and of a value that was not chosen, are not there. In `max(1d20, 1d8)` it is only the die that won.
+- `sum` gives a number that forgets its dice.
+
+### Notes
+
+A number can carry notes, texts that go with it to the result and do not change the calculation. In a calculation they are all kept, in the order of the formula. `.note` gives them as one text, with a comma between them, or nothing.
 
 ## Dice
 
-- An amount and a number of faces are whole numbers. The amount is 0 or more, and the faces 1 or more. Anything else is an error, and nothing is rounded for you.
+- An amount and a number of faces are whole numbers (`notWhole`). The amount is 0 or more, and the faces 1 or more.
 - A die of listed faces takes each one with the chance of its weight. A weight is a whole number, 0 or more, and one of them at least is above 0.
-- A face that is a text is a **symbol**. It is worth 0 in a sum, and the result counts it apart. `sword*2` is the symbol twice, and `shield + sword` is both.
+- The highest and the lowest face of a die are the ones of its numbers.
+- A face that is a text is a **symbol**. It is worth 0 in a sum, and the result counts it apart. `sword*2` is the symbol twice, and `shield + sword` is both. As a condition, `"sword"` is true for a die that shows it at least once, so `count` counts dice, and not symbols.
 
 `2d6` is the alias of `[1d6, 1d6]`.
 
@@ -53,9 +67,11 @@ What goes into a set:
 
 A group with one value and no name is only a pair of parentheses: `(4d6)kh3` is `4d6kh3`. A group with a name, or with two or more values, gives results.
 
-A label belongs to the value right before it: in `1d20 + 5[magic]` it is of the 5, and `(1d20 + 5)[magic]` is of the total.
+A label belongs to the value right before it: in `1d20 + 5[magic]` it is of the 5, and `(1d20 + 5)[magic]` is of the total. A value can have several. A label of a set is of each of its pieces, and one of results is of each line.
 
-A named line is read by its name: `r = (attack: 1d20 + 5, damage: 2d6 + 3)`, and then `r.attack`.
+A named line is read by its name: `r = (attack: 1d20 + 5, damage: 2d6 + 3)`, and then `r.attack`. Two lines cannot have the same name (`nameTwice`).
+
+A set can be empty: its sum and its size are 0, `all` is 1 and `any` is 0, and `max`, `min`, `median`, `first`, `last` and `reduce` give nothing.
 
 ## Operations on a set
 
@@ -72,8 +88,10 @@ Operations act from left to right. Each one acts only on the pieces that the one
 
 - Between equal pieces, the first one that fell is kept, or dropped, first.
 - A piece that is out stays in the result, marked.
-- On results, an alias or a method of [the ones for lists](functions.md#lists) acts on the lines, by their totals: `(4d6, 3d8)kh1`, `(3 # 1d20 + 5)c>=15`. It does not act inside each line.
-- Exploding, rolling again and changing dice are only for sets. On results they are an error.
+- On results, an operation of the ones [also for lines](functions.md#lists) acts on the lines, by their totals: `(4d6, 3d8)kh1`, `(3 # 1d20 + 5)c>=15`. It does not act inside each line. Every other one is an error (`onlyForDice`).
+- Exploding and rolling again need dice: a set with a piece that is a calculation is an error (`onlyForDice`).
+- An operation of dice on a calculation alone is an error, because it has nothing to choose from (`calculationAsDice`). `(2d20 + 5)kh1` would be the sum of both dice, and what was meant is `2d20kh1 + 5`.
+- A condition that no face of the dice can pass is an error (`impossibleCondition`): `3d6!56` was meant as `3d6!(5, 6)`.
 
 ## Calculations
 
@@ -83,12 +101,15 @@ Operations act from left to right. Each one acts only on the pieces that the one
 | `/` | a division that is not rounded; by 0 it is an error |
 | `%` | the rest of a division, with the sign of the divisor: `-7 % 3` is 2 |
 | `^` | a power |
-| `==` `!=` `>` `>=` `<` `<=` | compare two values, and give 1 or 0; `==` and `!=` also compare texts, where upper and lower case are the same |
-| `in` | whether a value is in a range or in a group: `x in 2..5`, `x in (1, 3)` |
+| `==` `!=` `>` `>=` `<` `<=` | compare two values, and give 1 or 0; between texts, only `==` and `!=` |
+| `x in 2..5` | whether it is between them, both included |
+| `x in (1, 3)` | whether it is one of them; on the right goes a range, a group or a name that holds results (`listAfterIn`) |
 | `and` `or` `not` | give 1 or 0; the right side runs only when the left one does not decide |
-| `a..b` | the whole numbers from `a` to `b`, as results |
+| `a..b` | as a value, the whole numbers from `a` up to `b`, as results; backwards it is an error (`rangeBackwards`) |
 | `a ? b : c` | only the branch that is chosen runs |
 | `a ?? b` | `b` only when `a` is nothing |
+
+A result that is not a finite number is an error (`notANumber`).
 
 **A comparison is of the total.** `6d10 >= 8` gives 1 or 0. A program should show a hint to the form that counts dice, `6d10c>=8`.
 
@@ -98,25 +119,30 @@ Operations act from left to right. Each one acts only on the pieces that the one
 
 | Member | What it is |
 | --- | --- |
-| `.total` | the total of the left side |
+| `.total` `.target` | the two sides |
 | `.passed` | 1 when it passed, and 0 when it did not |
-| `.margin` | how much is left: above the target, or below it with `<` and `<=`; negative when it failed |
+| `.margin` | the total less the target; with `<` and `<=`, the target less the total |
 | `.steps` | with `step n`, the margin divided by `n`, cut to a whole number |
 
-With no sign, `vs` means `>=`, so an equal value passes. `1d100 vs <= 50` passes at 50 or below. In a calculation a check is its total, and as a condition it is whether it passed.
+With no sign, `vs` means `>=`, so an equal value passes. `1d100 vs <= 50` passes at 50 or below.
+
+- As a condition, a check is whether it passed: `1d20 + 5 vs 15 ? 2d6 + 3 : 0`.
+- In a calculation, a comparison or a sum it is an error (`checkAsNumber`), because it could be the total or a success. `.total` and `.passed` say which: `atk = 3 # 1d20 + 5 vs 15; sum(atk.passed)`.
+- What only chooses a line, such as `adv`, `max` or `kh`, compares the totals, and gives the check that it chose.
 
 ### `switch`
 
 The first case whose condition is true gives the value, and only that case runs.
 
-- When every case is a text, the number goes on, with the text as its note. If no case is true, there is no note.
-- When no case is a text, the value of the case takes the place of the number, and `else` is required.
-- Texts and other values in the same `switch` are an error.
+- When every case is written as a text, the number goes on, with the text as a note. If no case is true, there is no note.
+- When none is, the value of the case takes the place of the number, and `else` is required (`missingElse`).
+- Both kinds in the same `switch` are an error (`mixedCases`).
 
 | Formula | Dice | Result |
 | --- | --- | --- |
 | `2d6 switch { >= 10: "success", >= 7: "partial" }` | 5, 3 | 8, with the note "partial" |
 | `1d6 switch { 1: 0, 2..5: 1, else: 2 }` | 6 | 2 |
+| `res = 2d6 switch { >= 7: "hit", else: "miss" }; res.note == "hit" ? 1d8 : 0` | 5, 3, 6 | 6 |
 
 ## Declarations
 
@@ -127,9 +153,8 @@ The first case whose condition is true gives the value, and only that case runs.
 | `x() = 1d6; x + 2` | 4 | 6 |
 | `x() = 2d6; x.max` | none | 12 |
 
-- `x = ...` runs once, at the declaration, and `x` is that value from then on.
+- `x = ...` runs once, at the declaration, and `x` is that value from then on. It cannot be called (`callOfValue`).
 - `x() = ...` is a definition: it runs at each use. With parameters, `f(n) = ...`, it is a function.
-- `.max`, `.min` and `.avg` ask a definition for its highest, lowest and mean total, and roll nothing. On a value that was already rolled, they are an error.
 
 **The parentheses of a definition with no parameters are optional when a statement uses it once.** When a statement can roll it twice or more, every use needs them, because `x + x` could be two rolls or one doubled.
 
@@ -137,24 +162,38 @@ The first case whose condition is true gives the value, and only that case runs.
 - `x.max`, and giving `x` to a parameter that is not rolled before the call, are not uses.
 - `3 # x` is one use, and rolls three times, as `3 # 1d6` does.
 
+### Questions to a definition
+
+`.max`, `.min` and `.avg` give the highest, the lowest and the mean total of a definition with no parameters, and roll nothing. On a value that was already rolled, they are an error (`questionToRolled`).
+
+They answer only what can be known without the chances of each total, and are an error in the rest (`cannotAsk`):
+
+| Question | It works with |
+| --- | --- |
+| `.max` `.min` | dice, `+`, `-`, `*` and `/` by a number, keeping and dropping, `atLeast`, `atMost` and `add` |
+| `.avg` | the same, with no keeping, dropping, `atLeast` or `atMost` |
+
+A variable that holds dice, used twice, is an error in them too: the two uses are the same die.
+
 ### Parameters
 
 | Written | What it receives |
 | --- | --- |
 | `n` | a value, that is already rolled |
 | `b()` | a definition, that the function rolls at each `b()` |
-| `[dice]` | a set, with all the unnamed arguments; the next ones come by name |
-| `n: 1` | the value 1, when the argument is left out |
+| `[dice]` | a set; the first one has all the unnamed arguments, and the others come by name |
+| `n: 1` | the value 1, when the argument is left out; it is calculated at each call |
 
-A function sees the names that were declared before it, and itself. A function that calls itself has a [limit](#limits) of levels.
+The sets come first. A function sees the names that were declared before it, and itself.
 
 ### Which name it is
 
-1. A name is declared before it is used, and once in each formula, block or function. One of an inner block or of a parameter hides the one outside.
-2. A name with no parenthesis after it is looked for in the formula, and then in the program.
-3. A name with a parenthesis is looked for in the formula, then in [the functions](functions.md) of the notation, and then in the ones that [the program adds](functions.md#functions-of-a-program). So a formula can declare the name of a function of the notation, and a new function does not change the formulas that already use its name. A program can show a warning.
-4. `@name` is always the one of the program, and `@"a name"` can have any character.
-5. When the name is of the program, the whole path is: in `hp.max`, the program is asked for `hp.max`. When it says that `hp` is a saved formula, `.max` is the question to a definition.
+1. A name is declared before it is used, and once in each formula, block or function (`declaredTwice`). One of an inner block or of a parameter hides the one outside.
+2. **A name with no parenthesis** is looked for in the formula, and then in the program.
+3. **A name with a parenthesis** is looked for in the formula, then in [the functions that the program adds](functions.md#functions-of-a-program), and then in the ones of the notation. So a new function of the notation never changes a formula that was saved before it.
+4. `@name` and `@name(...)` are always the ones of the program, and `@"a name"` can have any character.
+5. **After a dot** comes, in this order: the name of a line, when the value has lines with names; a member of the value; a function, with the value as its first argument.
+6. **A path of the program:** in `hp.max`, the program is asked for the longest path that it knows, up to the first parenthesis, and what is left is as in rule 5. When it says that `hp` is a saved formula, `.max` is the question to a definition.
 
 A saved formula of the program is as a definition, `attack() = ...`. A table, `[[name]]`, is given by the program too: its cells are numbers, texts or formulas.
 
@@ -165,21 +204,27 @@ A calculation with results is done once for each line, and gives results.
 A **region** is a part of a formula where lines are shared. The value of each statement is a region, and so are:
 
 - each value of a set, of a group with two or more values, and of a call to a function that joins or sums up its arguments;
-- the operand of an alias or of a method for lists;
+- each argument that the function itself rolls;
+- the operand of an operation that acts on lines;
 - each side of `#`, a block, and the body of a function;
 - each part that may not run: a branch, a case, and the right side of `and`, `or` and `??`.
 
+The **sources** of a region are the parts of it that give results. It is known from the text, before anything rolls:
+
+- a group with a name or with two or more values, `#`, and `..`;
+- a name whose value is results;
+- an operation or a call that gives results from its arguments;
+- a block, or a function of the formula, whose result is one of these.
+
+What is only a condition is not a source: every condition of an alias, a call or a case, the right side of `in`, and the places of `slice`. `x in (1, 3)` asks one question, and does not open two lines.
+
+**A name belongs to the widest region.** Reading a name rolls nothing, so when it is inside a part that may not run, it is a source of the region around that part. In the branches of `atk >= 15 ? atk : 0`, `atk` is the value of the current line.
+
 To run a region:
 
-1. Its **sources** are the parts that give results: a group with two or more values, `#`, `..`, a name whose value is results, and a call that gives results. This is known before anything rolls. They run first, from left to right.
+1. The sources run first, from left to right.
 2. With no source, the region runs once.
-3. With sources, all of them have the same number of lines, or it is an error. The region runs once for each line, with the value of that line in the place of each source. All the rest of the region, dice included, runs again for each line.
-
-What is only a condition is not a source: the right side of `in`, a range in a case, and the places of `slice`. `x in (1, 3)` asks one question, and does not open two lines.
-
-A member that is not [for lists](functions.md#lists) is asked of each line: `atk.passed`. In `2 # (attack: 1d20 + 5, damage: 2d6 + 3)`, `.attack` gives the attack of each of the two lines.
-
-A region that gives results inside a line makes a line that has lines. Calculations go on into them in the same way.
+3. With sources, all of them have the same number of lines, or it is an error (`differentSizes`). The region runs once for each line, with the value of that line in the place of each source. All the rest of the region, dice included, runs again for each line.
 
 | Formula | Dice | Result |
 | --- | --- | --- |
@@ -188,14 +233,19 @@ A region that gives results inside a line makes a line that has lines. Calculati
 | `b = 1d4; (3 # 1d20) + b` | 2, 12, 4, 10 | 14, 6, 12 |
 | `max(3 # 1d20) + 1d4` | 12, 4, 10, 3 | 15 |
 | `atk = 3 # 1d20 + 5; atk >= 15 ? 2d6 + 3 : 0` | 12, 4, 10, 3, 5, 1, 6 | 11, 0, 10 |
+| `atk = 3 # 1d20crit20 + 5; atk >= 15 ? (atk.isCritical ? 4d6 : 2d6) + 3 : 0` | 20, 4, 10, 1, 2, 3, 4, 5, 6 | 13, 0, 14 |
+| `atk = 3 # 1d20 + 5; dmg = 3 # 2d6; atk >= 15 ? dmg : 0` | 12, 4, 10, 3, 5, 1, 6, 2, 2 | 8, 0, 4 |
+| `atk = 3 # 1d20; atk >= 10 and atk <= 15` | 12, 4, 18 | 1, 0, 0 |
 | `atk = 3 # 1d20 + 5; sum(atk >= 15)` | 12, 4, 10 | 2 |
 | `(1d6, 1d8) + (1, 2)` | 3, 5 | 4, 7 |
 
-`2 # (attack: 1d20 + 5, damage: 2d6 + 3)` has two lines, each one with its attack and its damage.
+- **Results of a part that may not run** can be the whole value of a statement, as in `hit ? (a: 1d6, b: 1d8) : 0`. Inside a calculation they are an error (`lateResults`), because it is not known before rolling how many lines there will be.
+- **Lines that have lines:** `2 # (attack: 1d20 + 5, damage: 2d6 + 3)` has two lines, each one with its attack and its damage, and a calculation goes on into them. `.attack` gives the attack of each of the two. Such a line has no total, so what needs one is an error (`lineWithLines`). Only `sum` adds them all.
+- A member that is not of the results is asked of each line: `atk.passed`.
 
 ## Calls
 
-What is unnamed in a call makes a collection, and the kind of the function says what is done with it:
+What is unnamed in a call makes a collection, and [the kind of the function](functions.md#kinds) says what is done with it:
 
 | Kind | What it does with the unnamed arguments | Formula |
 | --- | --- | --- |
@@ -204,14 +254,17 @@ What is unnamed in a call makes a collection, and the kind of the function says 
 | of one value | is called once for each, and gives results | `floor(7 / 2, 9 / 2)` |
 | with places | each place has its meaning, and one too many is an error | `atan2(1, 2)` |
 
-- **Loose dice or a total.** `max(4d6, 2d8)` could be the highest of six dice or of two totals, so it is an error, as any set that can have more than one die is in a function that sums up. The brackets say which one it is, as everywhere: `max([4d6, 2d8])` is the highest die, and `max((4d6, 2d8))` the highest total. The lines of `max(6 # 4d6kh3)` are totals already. Only `sum` takes them all, since both ways give the same.
+Every other argument has a name: `keepHighest(4d6, amount: 3)`.
+
+- **Loose dice or a total.** `max(4d6, 2d8)` could be the highest of six dice or of two totals, so it is an error (`looseOrTotal`), as any set where more than one die can be kept is in a function that sums up, also when a variable holds it. The brackets say which one it is, as everywhere: `max([4d6, 2d8])` is the highest die, and `max((4d6, 2d8))` the highest total. The lines of `max(6 # 4d6kh3)` are totals already. Only `sum` takes them all, since both ways give the same.
 - The same difference is in a function of dice: `keepHighest(3 # 4d6)` chooses a line, as `(3 # 4d6)kh1` does, and `keepHighest([3 # 4d6])` chooses a die of the twelve.
-- Every other argument has a name. In a function of dice, a condition with a sign or a word can go without one, since it cannot be a die: `count(6d10, >= 8)`. A number alone cannot: `reroll(2d6, on: 1)`.
-- A function with more than one set takes the main one unnamed, and the others by name: `wins(3d6, against: 2d6)`.
-- As a method, the first set or value is before the dot. The arguments inside go to the other parameters in their order, and the names are optional: `4d6.reroll(1, times: 2)`.
+- **Conditions among dice.** In a function of dice, a condition with a sign, a word or a range needs no name, since it cannot be a die: `count(6d10, >= 8)`, `count(6d10, 8..10)`. A number, written or in a variable, does: `reroll(2d6, on: 1)` (`numberAmongDice`). A comparison is not a die either: `count(6d10 >= 8)` is an error (`comparisonAmongDice`).
+- **Several conditions** go in parentheses, and any of them is enough: `count(6d10, on: (8, 10))`.
+- **As a method,** the first set or value is before the dot, and the first of the other parameters needs no name: `4d6.keepHighest(3)`, `4d6.reroll(1, times: 2)`. When that one is a condition, it takes all the unnamed arguments, as the alias does: `6d10.count(8, 10)` is `6d10c(8, 10)`. All the others have a name.
 - A method with nothing inside needs no parentheses: `4d6.distinct`.
-- A function of the formula with one parameter is of one value, one whose first parameter is `[dice]` is of dice, and any other has places.
-- An argument for a parameter that is not rolled before the call is a calculation or a definition. A value that was already rolled is an error there, since it cannot roll again.
+- **A function of one value that has other parameters** takes one unnamed value, and more are an error (`secondValue`): in `round(7 / 3, 1)` the 1 could be a value or the digits. `round((a, b))` rounds both.
+- **A function of the formula** is of dice when its first parameter is a set, of one value when it has one parameter, and with places in the rest. With no argument, one that has only defaults is called once.
+- **What the function itself rolls** is a calculation or a definition. It has to give one value, and when it uses something that was rolled and has nothing left to roll, it is an error (`alreadyRolled`): `atk = 1d20 + 5; adv(atk)` would be the same number twice. This is also for the right side of `#`.
 
 ## The order of the draws
 
@@ -224,20 +277,21 @@ The same random numbers give the same result, so the order is part of the notati
 
 ## Limits
 
-A reader stops with an error, and never goes on forever or gives a part of the result, when a formula passes one of these. A program can have lower ones.
+A formula that passes one of these stops with an error (`limit`). It never goes on forever, and never gives a part of the result. A program can have lower ones.
 
 | What | At most |
 | --- | --- |
+| dice in a formula, with the ones that are rolled again | 10000 |
+| steps of a calculation: each operation, call and line | 100000 |
 | lines of a result, all levels together | 100 |
 | tries of `until`, and of each die that explodes or rolls again | 1000 |
 | levels of functions that call themselves | 100 |
-
-The tries of `until` are a list that can be longer than a result while it is only asked, as in `until(1d100, on: 1).count`.
-
-A program also limits the number of dice of a formula and its length.
+| levels of parentheses, brackets and braces | 50 |
+| characters | 1000 |
 
 ## The result
 
 The last statement gives the result: a value, or results. A program shows the total, or the total of each line with its name, and the dice behind it, with labels, marks and notes.
 
-When symbols fell, it shows how many there are of each one, next to the total: `3, 1 star`. When no die or number of the formula gives a number, as in `3d[heads, tails]`, it shows only the symbols.
+- A check shows its total, whether it passed, and the margin.
+- When symbols fell, it shows how many there are of each one, next to the total: `3, 1 star`. When no die or number of the formula gives a number, as in `3d[heads, tails]`, it shows only the symbols.

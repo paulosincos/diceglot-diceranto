@@ -40,3 +40,16 @@ Each decision has an id, `DT<n>`, that is never used again. Changing one is a ne
 | DT34 | The reader is made for an editor too: it goes on after an error, has places in the text as written, and gives the repair of each error | Changing a strict reader into a tolerant one later means writing it again |
 | DT35 | The functions are one list of data, used by the reader, the errors, the completion and the tests | What is written twice stops being the same |
 | DT36 | The help for editors is pure functions, with small adapters outside; it is born here, and goes to diceglot only after it works in a real editor | What enters the API of the engine is hard to change |
+| DT37 | What the specification does not define is an error | An error can get a meaning in a minor version, and a wrong meaning cannot be taken back |
+| DT38 | A name that holds results is a source of the widest region, also when it is read inside a branch | In `atk >= 15 ? atk : 0`, each line has to be compared with itself, and not open all the lines again |
+| DT39 | Of the functions with the same name, the one of the formula comes first, then the one of the program, then the one of the notation | A new function of the notation never changes a saved formula (it widens DT30) |
+| DT40 | A check in a calculation is an error, and only a condition uses it directly | `sum(3 # 1d20 + 5 vs 15)` could add the totals or count the hits |
+| DT41 | `until` gives the value that passed, and `.tries` how many there were | It is what is wanted, and a list of 1000 tries does not fit in a result (it completes DT23) |
+| DT42 | The aliases of letters are names in calls and in methods too | An alias is a second name of the same operation (DT3), and a variable cannot have one glued to it |
+| DT43 | As a method, a condition takes all the unnamed arguments, and every parameter after it has a name | `6d10.count(8, 10)` has to be the same as `6d10c(8, 10)` |
+| DT44 | `count` always has a condition, and `size` says how many there are | `6d10.count >= 8` was read as "are there 8 dice" |
+| DT45 | `7-9` is refused as a case and after `in` | Books write ranges like that, and it would be -2 |
+| DT46 | An operation of dice on a calculation, and a condition that no face can pass, are errors | `(2d20 + 5)kh1` and `3d6!56` did nothing, with no warning |
+| DT47 | `.max`, `.min` and `.avg` answer only what needs no chances | The mean of `4d6kh3` needs the probabilities, which are out of this version |
+| DT48 | The reserved words are the ones of today and a few of programming; a new word only means something in its place | A new reserved word would break the formulas that use it as a name |
+| DT49 | The text is not changed before it is read; the signs of phones are in the grammar | The place of an error has to be right in the text as written, and quotes inside a text are part of it |

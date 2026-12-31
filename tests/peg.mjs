@@ -78,13 +78,8 @@ export function usesOf(node) {
   return [node.of ?? []].flat().flatMap(usesOf);
 }
 
-const PLAIN = { '−': '-', '–': '-', '×': '*', '÷': '/', '≥': '>=', '≤': '<=', '≠': '!=', '“': '"', '”': '"' };
-
-export const plain = (text) => text.normalize('NFC').replace(/[−–×÷≥≤≠“”]/g, (sign) => PLAIN[sign]);
-
 /** Reads a formula: its tree of rules, or null with `far`, how far the reading went. */
-export function parse(rules, written, start = 'Formula') {
-  const text = plain(written);
+export function parse(rules, text, start = 'Formula') {
   const memo = new Map();
   let far = 0;
   const failed = null;
@@ -153,5 +148,5 @@ export function parse(rules, written, start = 'Formula') {
   };
 
   const read = rule(start, 0);
-  return { tree: read?.found[0] ?? null, far, text };
+  return { tree: read?.found[0] ?? null, far };
 }

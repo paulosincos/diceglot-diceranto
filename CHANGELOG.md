@@ -2,4 +2,4 @@
 
 ## Unreleased
 
-- The first draft of the specification: the grammar, the semantics, the functions and the errors.
+- The first draft of the specification: the grammar, the semantics, the functions, the errors and the versions.

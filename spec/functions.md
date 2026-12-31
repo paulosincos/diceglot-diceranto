@@ -2,7 +2,7 @@
 
 How a call works is in [Semantics](semantics.md#calls).
 
-In the column of the function, `[dice]` is the set, `x` a value, `x...` any number of values, and `body()` something that the function itself rolls. `name: 1` has a default, and `name?` can be left out. The order is the one of the arguments of a method.
+In the column of the function, `[dice]` is the set, `x` a value, `x...` any number of values, and `body()` something that the function itself rolls. `name: 1` has a default, and `name?` can be left out. As a method, the first parameter is before the dot, the second needs no name, and the others do.
 
 The functions come in two stages: [the core](#the-core) is the first version, and [the others](#after-the-core) come later. The names of the second stage can still change.
 
@@ -33,7 +33,20 @@ The functions come in two stages: [the core](#the-core) is the first version, an
 | `sd` | `sortDown` |
 | `#` | `repeat` |
 
-`d` and `cs` are not aliases, because they mean different things in different notations.
+The aliases of letters are names too, in calls and in methods: `kh(2d20)`, `p.kh(1)`. There `k` is only `keep`, and `f` and `o` do not exist alone.
+
+`d` and `cs` are not aliases, because they mean different things in different notations. A new alias is possible only when no formula could be read with it before.
+
+## Kinds
+
+[Semantics](semantics.md#calls) says what each kind does with its unnamed arguments.
+
+| Kind | Functions |
+| --- | --- |
+| of dice | `keepHighest` `keepLowest` `keepMiddle` `keep` `dropHighest` `dropLowest` `drop` `explode` `compound` `penetrate` `compoundPenetrate` `reroll` `rerollRepeated` `atLeast` `atMost` `add` `replace` `map` `count` `size` `all` `any` `critical` `fumble` `sortUp` `sortDown` `each` `at` `first` `last` `slice` `reverse` `except` `reduce` `pick` `farthest` `whileEqual` `openEnded` `score` `digits` `wins` `sets` `runs` `groups` `inSets` `mark` `matches` `distinct` `tally` `cancel` `only` |
+| that sums up | `sum` `max` `min` `median` `hypot` `labels` |
+| of one value | `adv` `dis` `note` `floor` `ceil` `trunc` `round` `abs` `sign` `sqrt` `cbrt` `exp` `log` `log2` `log10` `sin` `cos` `tan` `asin` `acos` `atan` `step` `roundRandom` `chance` |
+| with places | `repeat` `until` `pow` `atan2` `row` `col` `cell` |
 
 ## The core
 
@@ -44,10 +57,10 @@ The functions come in two stages: [the core](#the-core) is the first version, an
 | `keepHighest([dice], amount: 1)` | keeps the highest | `keepHighest(4d6, amount: 3)` `4d6.keepHighest(3)` `4d6kh3` |
 | `keepLowest([dice], amount: 1)` | keeps the lowest | `2d20kl` |
 | `keepMiddle([dice], amount: 1)` | keeps the ones in the middle; when it cannot be even, one more is dropped above | `3d20km` |
-| `keep([dice], on)` | keeps the ones that pass a condition | `keep(4d6, > 3)` `4d6k>3` `4d6.keep(== 3)` |
+| `keep([dice], on)` | keeps the ones that pass a condition; a number alone is an error, since it could be an amount | `keep(4d6, > 3)` `4d6k>3` `4d6.keep(== 3)` |
 | `dropHighest([dice], amount: 1)` | drops the highest | `4d6dh` |
 | `dropLowest([dice], amount: 1)` | drops the lowest | `4d6dl1` |
-| `drop([dice], on)` | drops the ones that pass a condition | `4d6.drop(< 2)` |
+| `drop([dice], on)` | drops the ones that pass a condition; a number alone is an error too | `4d6.drop(< 2)` |
 
 An amount above the number of dice keeps, or drops, them all.
 
@@ -55,13 +68,14 @@ An amount above the number of dice keeps, or drops, them all.
 
 | Function | What it does | Formula |
 | --- | --- | --- |
-| `explode([dice], on: highest face, times?, limit?, penetrate: 0, into?)` | each die that passes rolls one more, which can explode too | `3d6!` `3d6!>=5` `2d8.explode(8, limit: 1)` `1d6.explode(into: d8)` |
+| `explode([dice], on: highest face, times?, limit?, penetrate: 0, into()?)` | each die that passes rolls one more, which can explode too | `3d6!` `3d6!>=5` `2d8.explode(8, limit: 1)` `1d6.explode(into: d8)` |
 | `compound([dice], ...)` | the same, and the new dice add to the first | `3d6!!` |
 | `penetrate([dice], ...)` | the same as `explode`, and each new die is worth 1 less | `3d6!p` |
 | `compoundPenetrate([dice], ...)` | both | `3d6!!p` |
 | `reroll([dice], on: lowest face, times?, limit?)` | each die that passes rolls again, and the new value takes its place | `2d6r1` `4d6r(1, 2)` `reroll(4d6, 2d8, on: 1, times: 2)` |
 | `rerollRepeated([dice], on?)` | rolls the repeated ones again, until all are different | `4d6u` `4d6.rerollRepeated(1..3)` |
 
+- With no condition, `explode` needs a face with a number above 0, so a die of symbols needs the condition: `3d[star, 0]!("star")`.
 - `times` is for each die, and `limit` for the whole set.
 - The condition of a new die is tested with the number that fell, before it loses anything by `penetrate`.
 - Each function has its form with `Once` at the end, which is `times: 1`: `explodeOnce`, `compoundOnce`, `penetrateOnce`, `compoundPenetrateOnce`, `rerollOnce`, `rerollRepeatedOnce`.
@@ -73,7 +87,7 @@ An amount above the number of dice keeps, or drops, them all.
 | `atLeast([dice], value)` | a die below the value is worth the value | `4d6mi2` |
 | `atMost([dice], value)` | a die above the value is worth the value | `4d6ma5` |
 | `add([dice], value)` | adds to each die | `5d6.add(1)` `add(5d6, value: -1)` |
-| `replace([dice], on, to)` | changes the ones that pass a condition | `4d6.replace(1, 6)` |
+| `replace([dice], on, to)` | changes the ones that pass a condition | `4d6.replace(1, to: 6)` |
 | `map([dice], change)` | changes each die with a function | `4d6.map(x => min(x + 1, 6))` `4d6.map(x => x == x.faces ? x * 2 : x)` |
 
 Inside `map`, a die is its value, and has `.faces`, `.index` (from 1) and `.label`.
@@ -82,7 +96,8 @@ Inside `map`, a die is its value, and has `.faces`, `.index` (from 1) and `.labe
 
 | Function | What it does | Formula |
 | --- | --- | --- |
-| `count([dice], on?, fail?)` | how many pass, less the ones that pass `fail`; with no condition, how many dice there are | `6d10c>=8f1` `count(6d10, >= 8, fail: 1)` `4d6.count` |
+| `count([dice], on, fail?)` | how many pass, less the ones that pass `fail` | `6d10c>=8f1` `count(6d10, >= 8, fail: 1)` `6d10.count(8, 10)` |
+| `size([dice])` | how many are kept | `(4d6k>3).size` |
 | `all([dice], on)` `any([dice], on)` | 1 when all of them pass, or when one does | `4d6.all(>= 3)` `4d6.any(6)` |
 | `critical([dice], on)` `fumble([dice], on)` | marks dice, and changes no value | `1d20crit>=19` `1d20fumble1` |
 | `sortUp([dice])` `sortDown([dice])` | puts them in order | `4d6sa` `4d6sd` |
@@ -106,7 +121,7 @@ In all of them but `sum`, a set that can have more than one die needs brackets t
 | Function | What it does | Formula |
 | --- | --- | --- |
 | `repeat(times, body())` | rolls it that many times | `repeat(6, 4d6kh3)` `6 # 4d6kh3` |
-| `until(body(), on)` | rolls it until it passes; gives all the tries | `until(1d6, on: 6).count` `until(2d6, > 4).last` |
+| `until(body(), on)` | rolls it until it passes, and gives the value that passed; `.tries` is how many times it rolled | `until(2d6, > 4)` `until(1d6, on: 6).tries` |
 | `adv(body())` `dis(body())` | rolls it twice, and keeps the highest or the lowest total | `adv(1d20) + 5` `adv(1d20 + 5, 1d20 + 3)` |
 
 ### Lists
@@ -123,7 +138,7 @@ These act on the pieces of a set that are kept, or on the lines of results. Plac
 | `except(list, on)` | all but the ones that pass | `a = 4d6; a.except(6)` |
 | `reduce(list, change)` | puts them together, two at a time, from the first | `(1..4).reduce((a, b) => a * b)` |
 
-A place out of the list gives nothing. `keepHighest`, `keepLowest`, `keepMiddle`, `keep`, `drop`, `dropHighest`, `dropLowest`, `count`, `all`, `any`, `map`, `sortUp` and `sortDown` are also for the lines of results, by their aliases or as methods.
+A place out of the list gives nothing. **Also for lines:** all of this table, and `keepHighest`, `keepLowest`, `keepMiddle`, `keep`, `drop`, `dropHighest`, `dropLowest`, `count`, `size`, `all`, `any`, `map`, `sortUp` and `sortDown`.
 
 ### Mathematics
 
@@ -144,7 +159,7 @@ A result that is not a number, as in `sqrt(-1)`, is an error.
 
 | Function | What it does | Formula |
 | --- | --- | --- |
-| `note(x, text)` | puts a note on a value | `(1d12 + 1d12).note("hope")` |
+| `note(x, text)` | adds a note to a value | `(1d12 + 1d12).note("hope")` |
 
 ## After the core
 
@@ -157,7 +172,7 @@ A result that is not a number, as in `sqrt(-1)`, is an error.
 | `whileEqual([dice])` | while all of them are equal, rolls them all again and adds | `whileEqual(2d8)` |
 | `openEnded([dice], up?, down?)` | rolls and adds after a high value, and rolls and takes away after a low one | `openEnded(1d100, up: >= 96, down: <= 5)` |
 | `score([dice], cases)` | adds the value of the first case that each die passes; the others are worth 0 | `6d10.score { 10: 2, >= 6: 1, 1: -1 }` |
-| `step(die, sizes)` | the next size in 4, 6, 8, 10, 12, or the one before | `d6.step(1)` |
+| `step(die(), sizes)` | the next size in 4, 6, 8, 10, 12, or the one before | `d6.step(1)` `step(d6, sizes: 1)` |
 | `digits([dice])` | puts them side by side as digits | `digits(2d6)` `digits(d6, 0, d6)` |
 | `roundRandom(x)` | up or down by chance, as much as what is left | `roundRandom(7 / 2)` |
 | `wins([dice], against)` | pairs the dice of two sides from the highest down, and counts the pairs won | `wins(3d6, against: 2d6)` |
@@ -180,7 +195,7 @@ A result that is not a number, as in `sqrt(-1)`, is an error.
 
 | Function | What it does | Formula |
 | --- | --- | --- |
-| `cancel([dice], a, b)` | each symbol takes one of the other away | `4d[S, F, 0].cancel("S", "F")` |
+| `cancel([dice], one, against)` | each symbol takes one of the other away | `4d[S, F, 0].cancel("S", against: "F")` |
 | `labels(x...)` | the total of each label | `[2d6[fire], 1d8[cold]].labels` |
 | `only([dice], label)` | the dice with that label | `[2d6[fire], 1d8[cold]].only("fire")` |
 | `row(table, x)` | the row of a number | `[[Encounters]].row(2d6)` |
@@ -189,6 +204,8 @@ A result that is not a number, as in `sqrt(-1)`, is an error.
 
 ## Functions of a program
 
-A program, or a package for it, can add functions. For each one it says the kind, the parameters in their order, their names, and which ones are not rolled before the call. The rules of [the calls](semantics.md#calls) and the errors are the same. A function that is added has no alias.
+A program, or a package for it, can add functions. For each one it says the kind, the parameters in their order, their names, and which ones the function itself rolls. The rules of [the calls](semantics.md#calls) and the errors are the same. A function that is added has no alias.
+
+When the notation has a function with the same name, the one of the program is used, and the program gets a warning. Two that are added with the same name are an error of the program.
 
 The rules of one game are not in the notation. They belong in a package that a program adds, and are written as any other call.
