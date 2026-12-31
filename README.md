@@ -47,6 +47,8 @@ It has no dependencies.
 
 ## Documentation
 
+It is also a site, with the menu and the grammar with links: [paulosincos.github.io/diceglot-diceranto](https://paulosincos.github.io/diceglot-diceranto/).
+
 - [Specification](spec/README.md): the grammar, the semantics, the functions and the errors.
 - [Decisions](docs/decisions.md): why it is like this.
 - [The design of the reader](docs/reader.md): how it serves an engine and an editor.

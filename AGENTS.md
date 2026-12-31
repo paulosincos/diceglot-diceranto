@@ -9,6 +9,7 @@ Rules for coding agents and for people.
 - `docs/reader.md`: the design of the code.
 - `src/reader.ts`: reads the text, and gives the tree and the errors of the grammar. `src/checker.ts`: the errors by the meaning. `src/functions.ts`: the list of functions. `src/messages.ts`: the codes and their English texts.
 - `tests/`: they run the grammar of `spec/grammar.md` on every example of the specification, and compare the reader with it.
+- `scripts/site.mjs`: writes the site from the pages of `spec/` and `docs/`, with `npm run site`. A new page needs its line in `PAGES`. The main branch goes to GitHub Pages.
 
 ## The specification
 

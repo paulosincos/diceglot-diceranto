@@ -43,12 +43,14 @@
     "lint": "eslint .",
     "build": "node scripts/build.mjs",
     "test": "node --test \"tests/*.test.mjs\" \"tests/*.test.ts\"",
+    "site": "node scripts/site.mjs",
     "prepack": "npm run build"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^22.18.0",
     "eslint": "^10.17.0",
+    "marked": "^18.4.5",
     "typescript": "5.9.3",
     "typescript-eslint": "^8.76.0"
   }
