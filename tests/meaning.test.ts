@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { applyRepair, check, DicerantoError, ERROR_CODES, FUNCTIONS, parse, textOf } from '../src/index.ts';
+import { applyRepair, check, DicerantoError, ERROR_CODES, FUNCTIONS, parse, roll, textOf } from '../src/index.ts';
 import type { ProgramNames } from '../src/index.ts';
 // @ts-expect-error A module of plain JavaScript.
 import { all, formulasOf, inColumn } from './tables.mjs';
@@ -124,13 +124,15 @@ test('every message has all of its values', () => {
 });
 
 test('the code of the README runs, and gives the values it says', () => {
-  const [, block] = /```ts\n([\s\S]*?)```/.exec(readFileSync(new URL('../README.md', import.meta.url), 'utf8'))!;
+  const blocks = [...readFileSync(new URL('../README.md', import.meta.url), 'utf8').matchAll(/```ts\n([\s\S]*?)```/g)].map(([, block]) => block!);
   let checked = 0;
   const equal = (actual: unknown, expected: unknown): void => {
     checked++;
     assert.deepEqual(actual, expected);
   };
-  const body = block!.replace(/^import .*$/gm, '').replace(/^(.+?); \/\/ → (.+)$/gm, 'equal($1, $2);');
-  new Function('applyRepair', 'check', 'parse', 'textOf', 'equal', body)(applyRepair, check, parse, textOf, equal);
-  assert.equal(checked, 4);
+  for (const block of blocks) {
+    const body = block.replace(/^import .*$/gm, '').replace(/^(.+?); \/\/ → (.+)$/gm, 'equal($1, $2);');
+    new Function('applyRepair', 'check', 'parse', 'roll', 'textOf', 'equal', body)(applyRepair, check, parse, roll, textOf, equal);
+  }
+  assert.equal(checked, 7);
 });

@@ -1,12 +1,13 @@
 {
   "name": "diceglot-diceranto",
   "version": "0.1.0-alpha.1",
-  "description": "One dice notation, made from many: the specification, and a reader for it.",
+  "description": "One dice notation, made from many: the specification, with a reader and a roller for it.",
   "keywords": [
     "dice",
     "dice-notation",
     "diceglot",
     "parser",
+    "roller",
     "ttrpg"
   ],
   "homepage": "https://github.com/paulosincos/diceglot-diceranto#readme",

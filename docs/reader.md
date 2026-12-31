@@ -1,6 +1,6 @@
 # The design of the reader
 
-The reading, the errors and the list of functions are done, in `src/`. The help for an editor is still a plan. The reader serves two: the engine, that needs a correct formula, and an editor, that needs help while the formula is still half written. So it is made for both from the start.
+The reading, the errors and the list of functions are done, in `src/`. [The roller](roller.md) has its own page. The help for an editor is still a plan. The reader serves two: the engine, that needs a correct formula, and an editor, that needs help while the formula is still half written. So it is made for both from the start.
 
 ## One reading, two uses
 

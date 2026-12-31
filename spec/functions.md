@@ -73,10 +73,12 @@ An amount above the number of dice keeps, or drops, them all.
 | `penetrate([dice], ...)` | the same as `explode`, and each new die is worth 1 less | `3d6!p` |
 | `compoundPenetrate([dice], ...)` | both | `3d6!!p` |
 | `reroll([dice], on: lowest face, times?, limit?)` | each die that passes rolls again, and the new value takes its place | `2d6r1` `4d6r(1, 2)` `reroll(4d6, 2d8, on: 1, times: 2)` |
-| `rerollRepeated([dice], on?)` | rolls the repeated ones again, until all are different | `4d6u` `4d6.rerollRepeated(1..3)` |
+| `rerollRepeated([dice], on?)` | rolls the repeated ones again, until all are different; the first of the equal ones stays | `4d6u` `4d6.rerollRepeated(1..3)` |
 
 - With no condition, `explode` needs a face with a number above 0, so a die of symbols needs the condition: `3d[star, 0]!("star")`.
-- `times` is for each die, and `limit` for the whole set.
+- `times` is for each die, and `limit` for the whole set. An explosion counts for the die that started it.
+- What `into` rolls has to be dice (`onlyForDice`). They can explode too, and are worth 1 less with `penetrate`.
+- With no condition, `reroll` needs a face with a number (`impossibleCondition`).
 - The condition of a new die is tested with the number that fell, before it loses anything by `penetrate`.
 - Each function has its form with `Once` at the end, which is `times: 1`: `explodeOnce`, `compoundOnce`, `penetrateOnce`, `compoundPenetrateOnce`, `rerollOnce`, `rerollRepeatedOnce`.
 
@@ -90,7 +92,7 @@ An amount above the number of dice keeps, or drops, them all.
 | `replace([dice], on, to)` | changes the ones that pass a condition | `4d6.replace(1, to: 6)` |
 | `map([dice], change)` | changes each die with a function | `4d6.map(x => min(x + 1, 6))` `4d6.map(x => x == x.faces ? x * 2 : x)` |
 
-Inside `map`, a die is its value, and has `.faces`, `.index` (from 1) and `.label`. One die that comes from `at`, `first`, `last` or `each` has them too: `p = [d6, d8, d10]sd; p.at(3).faces`.
+Inside `map`, a die is its value, and has `.faces` (how many it has), `.index` (its place among the ones that are kept, from 1) and `.label` (or nothing). One die that comes from `at`, `first`, `last` or `each` has them too: `p = [d6, d8, d10]sd; p.at(3).faces`.
 
 ### Count and mark
 
@@ -133,7 +135,7 @@ These act on the pieces of a set that are kept, or on the lines of results. Plac
 | `each([dice])` | opens a set in results | `each(3d6)` |
 | `at(list, place)` | the one in that place | `p = 4d6sd; p.at(1) + p.at(-1)` |
 | `first(list)` `last(list)` | the first and the last | `r = 3 # 1d6; r.first + r.last` |
-| `slice(list, places)` | the ones in a range | `(5 # 1d6).slice(2..4)` |
+| `slice(list, places)` | the ones in a range, or in a list of places | `(5 # 1d6).slice(2..4)` |
 | `reverse(list)` | in the opposite order | `(5 # 1d6).reverse` |
 | `except(list, on)` | all but the ones that pass | `a = 4d6; a.except(6)` |
 | `reduce(list, change)` | puts them together, two at a time, from the first | `(1..4).reduce((a, b) => a * b)` |

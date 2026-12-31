@@ -12,13 +12,34 @@ atk = 3 # 1d20 + 5; atk >= 15 ? 2d6 + 3 : 0    three attacks, and the damage of 
 
 The simple roll is short and in one line. The same parts make the long one, with variables, functions, conditions and blocks.
 
-**Status: alpha.** The specification is written, and this package reads formulas and explains their errors. **It does not roll dice yet**, and until 1.0.0 any version can change the notation. Do not save formulas that have to last. [Opinions](https://github.com/paulosincos/diceglot-diceranto/issues) are what this version is for.
-
-## The reader
+**Status: alpha.** The specification is written, and this package reads formulas, explains their errors and rolls [the core](spec/functions.md#the-core) of the notation. Until 1.0.0 any version can change it. Do not save formulas that have to last. [Opinions](https://github.com/paulosincos/diceglot-diceranto/issues) are what this version is for.
 
 ```sh
 npm install diceglot-diceranto@next
 ```
+
+## The roller
+
+```ts
+import { roll } from 'diceglot-diceranto';
+
+const { lines } = roll('(attack: 1d20 + str, damage: 2d6)', { value: (name) => (name === 'str' ? 3 : undefined) });
+lines.length; // → 2
+lines[0].names; // → ['attack']
+lines[0].total - lines[0].dice[0].value; // → 3
+```
+
+A result has one line, or many. Each one has its `total`, `text` or `check`, with the `dice`, `symbols`, `labels` and `notes`. An error is a `DicerantoError`.
+
+| Option | What it is |
+| --- | --- |
+| `random()` | a number from 0 up to 1; `Math.random` when absent |
+| `throwDice(sides)` | in its place: the side of each die, from 1, for real dice or for a test |
+| `value(name)` | a number, a text, or a saved `{ formula }` |
+| `table(name)` | `{ sides, cell(side) }` |
+| `limits` | lower ones than [the ones of the notation](spec/semantics.md#limits) |
+
+## The reader
 
 ```ts
 import { applyRepair, check, parse, textOf } from 'diceglot-diceranto';
@@ -52,11 +73,12 @@ It is also a site, with the menu and the grammar with links: [paulosincos.github
 - [Specification](spec/README.md): the grammar, the semantics, the functions and the errors.
 - [Decisions](docs/decisions.md): why it is like this.
 - [The design of the reader](docs/reader.md): how it serves an engine and an editor.
+- [The design of the roller](docs/roller.md): what it asks from outside, and its parts.
 
 ## Roadmap
 
-1. Help for editors: completion, and what a call takes, with a first adapter.
-2. The notation for [diceglot](https://github.com/paulosincos/diceglot), a dice engine for JavaScript and TypeScript, that rolls it. First with the core.
+1. The notation for [diceglot](https://github.com/paulosincos/diceglot), a dice engine for JavaScript and TypeScript, that runs this roller.
+2. Help for editors: completion, and what a call takes, with a first adapter.
 3. The second stage of the functions.
 
 ## Development

@@ -118,4 +118,5 @@ The grammar reads these. The error comes before anything rolls, except where the
 - `minusOrRange` is only when the second number is higher than the first and is a face of the die: `6d10c8-1` takes 1 from the count.
 - `minusOrNumber` is only for dice with a face below 0: `4d6!-1` takes 1 from the total.
 - `faceOrName`, `labelOrPlace` and `commentOrDivision` are only when the word is a name that the formula declares, and in a label only when the value has places. A label can have the name of a variable: `fire = 2d6; fire + 1d6[fire]`.
+- `unexpected` is also for an argument of another kind: a condition where a value goes, as in `4d6.add(>= 3)`, or a number where a function goes.
 - `functionNotHere` has no example, because it depends on the program: it is a function of the notation that the program does not have yet.

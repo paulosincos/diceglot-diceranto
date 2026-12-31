@@ -1,5 +1,7 @@
 /** The functions of the notation, as data. The reader, the errors and the tests use this one list. */
 
+import type { Declaration } from './tree.ts';
+
 /** What a function does with its unnamed arguments. */
 export type FunctionKind =
   /** Joins them all in one set. */
@@ -179,6 +181,19 @@ add('later', 'places', 'unknown', `
   row(table, x)
   col(table, name)
   cell(table)`);
+
+/** A function that a formula declares, described as the ones of the notation are. */
+export function infoOf({ name, parameters }: Declaration, text: string): FunctionInfo {
+  const all = parameters ?? [];
+  return {
+    name, aliases: [], stage: 'core', gives: 'unknown', lines: true,
+    kind: all[0]?.kind === 'set' ? 'dice' : all.length === 1 ? 'one' : 'places',
+    parameters: all.map(({ name: parameter, kind, standard }): ParameterInfo => {
+      const takes = kind === 'set' ? 'set' : kind === 'rolled' ? 'rolled' : 'value';
+      return standard ? { name: parameter, takes, standard: text.slice(standard.start, standard.end) } : { name: parameter, takes };
+    }),
+  };
+}
 
 /** Every function of the notation, in the order of the specification. */
 export const FUNCTIONS: readonly FunctionInfo[] = list;

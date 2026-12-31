@@ -57,3 +57,8 @@ Each decision has an id, `DT<n>`, that is never used again. Changing one is a ne
 | DT51 | One die that comes from `at`, `first`, `last` or `each` has `.faces`, `.index` and `.label`, as in `map` | The size of the die that was chosen is a result in some games |
 | DT52 | A repair is given only when it is surely right, and the checker says nothing about what it does not know | A wrong suggestion, or a right formula refused, costs more than a missing one |
 | DT53 | The notation is Diceranto, and the repository and the npm package are `diceglot-diceranto` | It has the name of the other notations for diceglot. The specification does not depend on diceglot, and stays here while it is being written |
+| DT54 | A random number becomes a face as in diceglot: `floor(random * n) + 1`, one number for each die, also with one face; weights are equal faces that repeat | The same random numbers have to give the same roll in any roller, and in the notations beside this one |
+| DT55 | The dice that an operation adds go to the end of the set | It is the order in which they fall at a table, when they are rolled in rounds (DT22) |
+| DT56 | `impossibleCondition` is only for what is written, and a calculated number that is too high passes nothing | `3d6!>=(1d8)` would fail in some rolls and not in others (it narrows DT46) |
+| DT57 | Each piece that an operation goes through is a step, and a text that a formula makes has at most 1000 characters | Without it, a short formula could take many seconds, or all the memory |
+| DT58 | The roller of this package does not know the engine: it asks for sides, and gives values | The engine can run it as the function of a call, and it can be tested alone, with dice that are given |
