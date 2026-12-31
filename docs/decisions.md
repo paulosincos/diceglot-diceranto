@@ -53,3 +53,6 @@ Each decision has an id, `DT<n>`, that is never used again. Changing one is a ne
 | DT47 | `.max`, `.min` and `.avg` answer only what needs no chances | The mean of `4d6kh3` needs the probabilities, which are out of this version |
 | DT48 | The reserved words are the ones of today and a few of programming; a new word only means something in its place | A new reserved word would break the formulas that use it as a name |
 | DT49 | The text is not changed before it is read; the signs of phones are in the grammar | The place of an error has to be right in the text as written, and quotes inside a text are part of it |
+| DT50 | A label cannot be only spaces, and nothing unnamed comes after a named argument of a method | Both were read, and meant nothing that a person would want |
+| DT51 | One die that comes from `at`, `first`, `last` or `each` has `.faces`, `.index` and `.label`, as in `map` | The size of the die that was chosen is a result in some games |
+| DT52 | A repair is given only when it is surely right, and the checker says nothing about what it does not know | A wrong suggestion, or a right formula refused, costs more than a missing one |

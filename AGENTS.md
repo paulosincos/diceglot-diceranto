@@ -7,7 +7,8 @@ Rules for coding agents and for people.
 - `spec/`: the specification of the notation. It is the source of truth, and the code follows it.
 - `docs/decisions.md` (`DT<n>`): why things are as they are.
 - `docs/reader.md`: the design of the code.
-- `tests/`: they run the grammar of `spec/grammar.md` on every example of the specification.
+- `src/reader.ts`: reads the text, and gives the tree and the errors of the grammar. `src/checker.ts`: the errors by the meaning. `src/functions.ts`: the list of functions. `src/messages.ts`: the codes and their English texts.
+- `tests/`: they run the grammar of `spec/grammar.md` on every example of the specification, and compare the reader with it.
 
 ## The specification
 
@@ -21,10 +22,18 @@ Rules for coding agents and for people.
 - One word has one meaning in all of the notation, also in the names of arguments.
 - No name of a product, or of a game of a company, in a function, an alias or a page. Write the examples yourself, and do not copy them.
 
+## The code
+
+- What the grammar reads has no error in the reader, and what it refuses has one. `tests/agreement.test.ts` proves it, with the trees.
+- The reader never throws, and never takes long. Do not read the same part twice to guess what was meant: nested texts would take a time that doubles at each level.
+- A repair has to be surely right. If it is not, give none.
+- The checker never refuses a formula that is right. When it does not know, the shape is `unknown`.
+- A function, an alias or an error is in the specification and in the code in the same change. The tests compare the two.
+
 ## Commits
 
 - Everything here is in plain English: short sentences and common words. Commits follow Conventional Commits.
-- Before a commit: `npm test`.
+- Before a commit: `npm run check && npm run lint && npm test`.
 - A change that people can notice has a line under `## Unreleased` in `CHANGELOG.md`.
 - Nothing private goes in this repository: names of people, paths of a computer, or conversations, links to them included.
 - Only the maintainer merges, changes the version, publishes or releases.

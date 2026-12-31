@@ -122,3 +122,15 @@ test('every message has all of its values', () => {
     }
   }
 });
+
+test('the code of the README runs, and gives the values it says', () => {
+  const [, block] = /```ts\n([\s\S]*?)```/.exec(readFileSync(new URL('../README.md', import.meta.url), 'utf8'))!;
+  let checked = 0;
+  const equal = (actual: unknown, expected: unknown): void => {
+    checked++;
+    assert.deepEqual(actual, expected);
+  };
+  const body = block!.replace(/^import .*$/gm, '').replace(/^(.+?); \/\/ → (.+)$/gm, 'equal($1, $2);');
+  new Function('applyRepair', 'check', 'parse', 'textOf', 'equal', body)(applyRepair, check, parse, textOf, equal);
+  assert.equal(checked, 4);
+});

@@ -1,7 +1,6 @@
 {
   "name": "diceranto",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0-alpha.1",
   "description": "One dice notation, made from many: the specification, and a reader for it.",
   "keywords": [
     "dice",
@@ -33,7 +32,8 @@
     "dist",
     "src",
     "spec",
-    "docs"
+    "docs",
+    "CHANGELOG.md"
   ],
   "engines": {
     "node": ">=22.18"

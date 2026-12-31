@@ -1,6 +1,6 @@
 # The specification of Diceranto
 
-**Status:** draft. Nothing here is stable until version 1.0.0.
+**Status:** alpha. Until version 1.0.0, any version can change it.
 
 1. [Grammar](grammar.md): which texts are formulas, and how they are read.
 2. [Semantics](semantics.md): what a formula does.
@@ -25,7 +25,7 @@ A **roller** conforms when it is a reader and does what the semantics and the fu
 
 A program can add functions and names of its own, and cannot add aliases or change the meaning of anything else here.
 
-The examples of these pages are the first test of a reader. The same cases as data, with the tree of each formula, the code and the place of each error, and the result of given dice, will come with the first reader, so that a second one can use them.
+The examples of these pages are the first test of a reader. The same cases as data, with the tree of each formula, the code and the place of each error, and the result of given dice, will come later, so that a second reader can use them.
 
 ## Versions
 

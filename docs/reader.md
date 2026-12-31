@@ -1,6 +1,6 @@
 # The design of the reader
 
-A plan for the code, which does not exist yet. The reader serves two: the engine, that needs a correct formula, and an editor, that needs help while the formula is still half written. So it is made for both from the start.
+The reading, the errors and the list of functions are done, in `src/`. The help for an editor is still a plan. The reader serves two: the engine, that needs a correct formula, and an editor, that needs help while the formula is still half written. So it is made for both from the start.
 
 ## One reading, two uses
 
@@ -14,11 +14,13 @@ It remembers what it read in each place, and stops at the limits of characters a
 
 There is one reader. The strict use is the same reading, that fails when there is an error. A formula has the same tree in both.
 
+The errors by the meaning come after the reading, from the tree. The checker works out the shape of each part, such as a number, a set of dice or results. When it does not know, it says nothing: a formula that is right is never refused.
+
 ## What the reader gives
 
 - **Places.** Every node and every error has `start` and `end`, in the text as it was written. They count as the strings of JavaScript do.
 - **Holes.** A part that is missing is a node of the type `missing`, with the place where it goes. `keepHighest(4d6, ` is a call with one argument and a hole.
-- **Errors with a repair.** An error has its code, its place, its values, and the changes that fix it, each one as a place and a new text. When there are two ways, as in `damage + damage`, it has both, and never chooses one.
+- **Errors with a repair.** An error has its code, its place, its values, and the changes that fix it, each one as a place and a new text. When there are two ways, as in `damage + damage`, it has both, and never chooses one. When no change is surely right, it has none: a wrong suggestion is worse than no suggestion.
 
 ## One list of functions
 
@@ -32,7 +34,7 @@ Pure functions, that know nothing of any editor, and that do not roll or wait fo
 | --- | --- |
 | `complete({ text, cursor, names })` | what fits at the cursor, and which part of the text it takes the place of |
 | `describe({ text, cursor, names })` | the call around the cursor and its current parameter, or what the word there is |
-| `check({ text, names })` | the errors, with their repairs |
+| `check(text, names)` | the errors, with their repairs. It is done |
 
 ```ts
 interface Completion {
