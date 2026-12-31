@@ -18,6 +18,15 @@ The simple roll is short and in one line. The same parts make the long one, with
 
 - [Specification](spec/README.md): the grammar, the semantics, the functions and the errors.
 - [Decisions](docs/decisions.md): why it is like this.
+- [The design of the reader](docs/reader.md): how it will serve the engine and an editor.
+
+## Roadmap
+
+1. The review of the specification.
+2. The reader, with its errors and their repairs.
+3. Help for editors: completion, parameters and errors while typing, with a first adapter.
+4. The notation for diceglot, first with the core.
+5. The second stage of the functions.
 
 ## Development
 

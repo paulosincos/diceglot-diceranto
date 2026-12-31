@@ -6,6 +6,7 @@ Rules for coding agents and for people.
 
 - `spec/`: the specification of the notation. It is the source of truth, and the code follows it.
 - `docs/decisions.md` (`DT<n>`): why things are as they are.
+- `docs/reader.md`: the design of the code.
 - `tests/`: they run the grammar of `spec/grammar.md` on every example of the specification.
 
 ## The specification

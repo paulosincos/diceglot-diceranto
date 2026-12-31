@@ -37,3 +37,6 @@ Each decision has an id, `DT<n>`, that is never used again. Changing one is a ne
 | DT31 | The rules of one game are functions of a package, and not of the notation; `adv` and `dis` are general, and in the core | The rules of a game change on their own, and the specification should not follow them |
 | DT32 | Only `;` ends a statement, and a line break is a space | The same formula works in one line or in many, and a long calculation can be broken anywhere |
 | DT33 | Texts are compared with upper and lower case as the same | It follows DT16 |
+| DT34 | The reader is made for an editor too: it goes on after an error, has places in the text as written, and gives the repair of each error | Changing a strict reader into a tolerant one later means writing it again |
+| DT35 | The functions are one list of data, used by the reader, the errors, the completion and the tests | What is written twice stops being the same |
+| DT36 | The help for editors is pure functions, with small adapters outside; it is born here, and goes to diceglot only after it works in a real editor | What enters the API of the engine is hard to change |
