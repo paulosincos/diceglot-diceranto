@@ -89,17 +89,25 @@ Inside `map`, a die is its value, and has `.faces`, `.index` (from 1) and `.labe
 
 A die that passes both conditions of `count` counts 0. With several conditions, a die that passes any of them counts once: `6d10c(8, 10)`.
 
-`.isCritical` and `.isFumble` say whether a die that is kept has the mark.
+`.isCritical` and `.isFumble` say whether a die that is kept has the mark, also in a calculation: `atk = 1d20crit20 + 5; atk.isCritical ? 4d6 : 2d6`.
 
 ### Sum up
 
 | Function | What it does | Formula |
 | --- | --- | --- |
 | `sum(x...)` | the sum, as a number with no dice | `sum(4d6, 3d8)` `sum(3 # 1d6)` |
-| `max(x...)` `min(x...)` | the highest, or the lowest, of the values | `max(2d6, 1d8, 3)` |
+| `max(x...)` `min(x...)` | the highest, or the lowest, of the values | `max(1d6, 1d8, 3)` `max([4d6, 2d8])` `max((4d6, 2d8))` `max(6 # 4d6kh3)` |
 | `median(x...)` | the one in the middle, or the mean of the two in the middle | `median(3 # 1d6)` |
 
-`max`, `min` and `median` of a single set are an error. `max(4d6)` looks like the highest die, and would be the sum. The highest die is `4d6kh`.
+In all of them but `sum`, a set that can have more than one die needs brackets that say whether it is [loose dice or a total](semantics.md#calls): `max(4d6, 2d8)` is an error.
+
+### Roll it again
+
+| Function | What it does | Formula |
+| --- | --- | --- |
+| `repeat(times, body())` | rolls it that many times | `repeat(6, 4d6kh3)` `6 # 4d6kh3` |
+| `until(body(), on)` | rolls it until it passes; gives all the tries | `until(1d6, on: 6).count` `until(2d6, > 4).last` |
+| `adv(body())` `dis(body())` | rolls it twice, and keeps the highest or the lowest total | `adv(1d20) + 5` `adv(1d20 + 5, 1d20 + 3)` |
 
 ### Lists
 
@@ -107,8 +115,6 @@ These act on the pieces of a set that are kept, or on the lines of results. Plac
 
 | Function | What it does | Formula |
 | --- | --- | --- |
-| `repeat(times, body())` | rolls it that many times | `repeat(6, 4d6kh3)` `6 # 4d6kh3` |
-| `until(body(), on)` | rolls it until it passes; gives all the tries | `until(1d6, on: 6).count` `until(2d6, > 4).last` |
 | `each([dice])` | opens a set in results | `each(3d6)` |
 | `at(list, place)` | the one in that place | `p = 4d6sd; p.at(1) + p.at(-1)` |
 | `first(list)` `last(list)` | the first and the last | `r = 3 # 1d6; r.first + r.last` |
@@ -154,6 +160,7 @@ A result that is not a number, as in `sqrt(-1)`, is an error.
 | `step(die, sizes)` | the next size in 4, 6, 8, 10, 12, or the one before | `d6.step(1)` |
 | `digits([dice])` | puts them side by side as digits | `digits(2d6)` `digits(d6, 0, d6)` |
 | `roundRandom(x)` | up or down by chance, as much as what is left | `roundRandom(7 / 2)` |
+| `wins([dice], against)` | pairs the dice of two sides from the highest down, and counts the pairs won | `wins(3d6, against: 2d6)` |
 | `chance(x)` | 1 with that chance in a hundred | `chance(30)` |
 
 ### Repeated values and sequences
@@ -180,15 +187,8 @@ A result that is not a number, as in `sqrt(-1)`, is an error.
 | `col(table, name)` | a column | `[[Weapons]].col("Damage")` |
 | `cell(table)` | any cell | `[[Treasure]].cell` |
 
-### Games
+## Functions of a program
 
-| Function | What it does | Formula |
-| --- | --- | --- |
-| `adv(body())` `dis(body())` | rolls it twice, and keeps the highest or the lowest total | `adv(1d20) + 5` `adv(1d20 + 5, 1d20 + 3)` |
-| `wins([dice], against)` | pairs the dice of two sides from the highest down, and counts the pairs won | `wins(3d6, against: 2d6)` |
-| `wild([dice], wild)` | the highest between a die and a wild die | `wild(1d8!, wild: 1d6!) + 2` |
-| `bonus(amount)` `penalty(amount)` | a d100 with more dice for the tens | `bonus(1)` |
-| `hunger([dice], hunger, difficulty?)` | counts successes in two sets with rules of their own | `hunger(4d10, hunger: 2d10, difficulty: 3)` |
-| `degrees(x, difficulty)` | four degrees: by 10 more, by 10 less, and by a die of 1 or 20 | `degrees(1d20 + 8, difficulty: 18)` |
+A program, or a package for it, can add functions. For each one it says the kind, the parameters in their order, their names, and which ones are not rolled before the call. The rules of [the calls](semantics.md#calls) and the errors are the same. A function that is added has no alias.
 
-The rules of these games have to be checked in their public text before each function is final.
+The rules of one game are not in the notation. They belong in a package that a program adds, and are written as any other call.

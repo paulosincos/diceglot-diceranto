@@ -27,6 +27,6 @@ A program can add functions and names of its own, and cannot add aliases or chan
 
 ## Still open
 
-- The order of the draws of an explosion: one die to its end and then the next, or a round of all of them at a time.
-- What a program shows for the symbols of a roll that also has numbers.
-- Decks of cards, probabilities, and a memory between rolls are out of this version.
+Nothing in the core. The names of [the second stage](functions.md#after-the-core) can still change.
+
+Out of this version: decks of cards, probabilities, and a memory between rolls.

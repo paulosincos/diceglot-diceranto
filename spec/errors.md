@@ -20,6 +20,7 @@
 | `twoComparisons` | `1 < 2 < 3` | `1 < 2 and 2 < 3` |
 | `singleEquals` | `4d6 = 14` | `4d6 == 14` |
 | `rollThrownAway` | `1d6; 2d6` | `(1d6, 2d6)` `a = 1d6; a + 2d6` |
+| `missingSemicolon` | `a = 1d6 b = a; b` | `a = 1d6; b = a; b` |
 | `noResult` | `a = 1d6` | `a = 1d6; a` |
 | `reservedName` | `first = 1d6; first` `d6 = 3; d6` | `one = 1d6; one` |
 | `labelLikeIndex` | `r = 3 # 1d6; r[1]` | `r = 3 # 1d6; r.at(1)` |
@@ -45,7 +46,7 @@ The grammar reads these. The error comes before anything rolls, except where the
 | `unknownArgument` | `4d6.reroll(1, total: 2)` | `4d6.reroll(1, times: 2)` |
 | `alreadyRolled` | `atk = 1d20; adv(atk)` | `adv(1d20)` |
 | `questionToRolled` | `4d6.max` | `4d6kh` `x() = 4d6; x.max` |
-| `summaryOfOneSet` | `max(4d6)` | `4d6kh` `max(4d6, 2d8)` |
+| `looseOrTotal` | `max(4d6, 2d8)` `max(4d6)` `max(1d8!, 1d6!)` | `max([4d6, 2d8])` for the dice, `max((4d6, 2d8))` for the totals, `4d6kh` |
 | `definitionAsFaces` | `green() = d[1, 3]; 2d(green)` | `green() = d[1, 3]; [2 # green]` |
 | `onlyForDice` | `(4d6, 3d8)!` | `(4d6!, 3d8!)` `[4d6, 3d8]!` |
 | `differentSizes` | `(1, 2) + (1, 2, 3)` | `(1, 2, 3) + (1, 2, 3)` |

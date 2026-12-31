@@ -9,7 +9,7 @@ Each decision has an id, `DT<n>`, that is never used again. Changing one is a ne
 | DT3 | Every operation has a full name, and the common ones have an alias | The short form is for who knows it, and the full one for who reads it |
 | DT4 | `[ ]` joins dice in a set, and `( )` separates results | `2d6` is `[1d6, 1d6]`, so `[2d6, 1d8]kh` chooses a die, and `(2d6, 1d8)kh` a total |
 | DT5 | The unnamed arguments of a call make a collection, and every other one has a name | `keepHighest(4d6, 3)` does not say whether the 3 is an amount or a piece |
-| DT6 | A function with more than one set takes the main one unnamed, and the others by name | `wild(1d8!, wild: 1d6!)` can be read without the manual |
+| DT6 | A function with more than one set takes the main one unnamed, and the others by name | `wins(3d6, against: 2d6)` can be read without the manual |
 | DT7 | A comparison is of the total, and `c` counts | It is what the sign means in mathematics |
 | DT8 | `>` leaves the number out, and `>=` has it | The same |
 | DT9 | An operation acts only on the dice that the ones before it left | It is what reading from left to right says |
@@ -25,3 +25,15 @@ Each decision has an id, `DT<n>`, that is never used again. Changing one is a ne
 | DT19 | The grammar is a PEG, in the specification, and the tests run it on every example | A grammar that is only prose is not checked by anything |
 | DT20 | The whole grammar is defined from the start, and the functions come in stages | A formula of a later stage is refused by name, and never read as something else |
 | DT21 | No function, alias or page has the name of a product or of a game of a company | The specification is independent of them |
+| DT22 | Explosions and new rolls go in rounds, and not one die to its end | It is how dice are rolled at a table, and it can be asked of a person with real dice |
+| DT23 | `until`, explosions and new rolls stop with an error after 1000 tries | With 100, `until(1d100, on: 1)` would fail in 37% of the rolls; with 1000, in 0.004% |
+| DT24 | A result with symbols and numbers shows both | A star next to a total of 3 should not be hidden |
+| DT25 | A number remembers its dice, and only `sum` forgets them | A natural 20 has to be found after the bonus was added |
+| DT26 | In `max`, `min` and the others that sum up, a set that can have more than one die needs `[ ]` or `( )` | `2d6` is `[1d6, 1d6]`, so `max(4d6, 2d8)` could be the highest of six dice or of two totals |
+| DT27 | A line of results goes in a function of dice as one piece, with its total | `keepHighest(3 # 4d6)` and `(3 # 4d6)kh1` have to be the same, and `[ ]` is what joins dice (DT4) |
+| DT28 | Numbers are rounded to 10 places before they are compared or shown | `0.1 + 0.2 == 0.3` has to be true, and exact fractions do not hold a square root |
+| DT29 | A count with failures can go below 0 | Nothing is lost, and `max(0, ...)` stops it |
+| DT30 | A formula can declare the name of a function of the notation, and its own is used | A new function never breaks a formula that was saved before it |
+| DT31 | The rules of one game are functions of a package, and not of the notation; `adv` and `dis` are general, and in the core | The rules of a game change on their own, and the specification should not follow them |
+| DT32 | Only `;` ends a statement, and a line break is a space | The same formula works in one line or in many, and a long calculation can be broken anywhere |
+| DT33 | Texts are compared with upper and lower case as the same | It follows DT16 |
