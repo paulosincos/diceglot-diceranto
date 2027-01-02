@@ -16,6 +16,7 @@ export const PAGES = [
   { from: 'spec/semantics.md', to: 'spec/semantics.html', name: 'Semantics', group: 'Specification' },
   { from: 'spec/functions.md', to: 'spec/functions.html', name: 'Functions', group: 'Specification' },
   { from: 'spec/errors.md', to: 'spec/errors.html', name: 'Errors', group: 'Specification' },
+  { from: 'docs/on-pause.md', to: 'on-pause.html', name: 'On pause', group: 'Project' },
   { from: 'docs/decisions.md', to: 'decisions.html', name: 'Decisions', group: 'Project' },
   { from: 'docs/reader.md', to: 'reader.html', name: 'Design of the reader', group: 'Project' },
   { from: 'docs/roller.md', to: 'roller.html', name: 'Design of the roller', group: 'Project' },
