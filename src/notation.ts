@@ -12,7 +12,7 @@ import type { ProgramLine, ProgramTable, ProgramValue } from './program.ts';
 import { read } from './reader.ts';
 import type { RolledLine } from './result.ts';
 import { roll } from './roller.ts';
-import type { Formula } from './tree.ts';
+import type { Formula, Node } from './tree.ts';
 import { usesOf } from './uses.ts';
 
 /** The values of an error of Diceranto, in a message of diceglot. */
@@ -187,6 +187,18 @@ function evaluate(pieces: FunctionArg[], ctx: FunctionContext): FunctionResult {
   }
 }
 
+/** The operators of a sum, and the ones that are done before it. */
+const IN_SUM: ReadonlySet<string> = new Set(['+', '-', '*', '/', '%', '^']);
+
+/** Is it done after a sum? Then a `+1d4` beside it would be one more piece of it: the target of `1d20 vs 15`, or what `3 # 1d6` repeats. */
+function isAfterSum(node: Node): boolean {
+  switch (node.type) {
+    case 'binary': return !IN_SUM.has(node.operator);
+    case 'check': case 'conditional': case 'in': case 'not': case 'repeat': case 'switch': return true;
+    default: return false;
+  }
+}
+
 /** Where the formula ends: a comment after it is the free text of the engine. */
 function endOf(text: string, { result }: Formula, comments: readonly { readonly start: number }[]): number {
   const last = comments[comments.length - 1];
@@ -223,6 +235,6 @@ export const diceranto: Notation = {
       args.push(between(at, start), { start, end: last, expr: kind === 'name' ? build.name(place) : build.table(place) });
       at = last;
     }
-    return { tree: build.call({ name: 'roll', args: [...args, between(at, end)], start: 0, end }), end };
+    return { tree: build.call({ name: 'roll', args: [...args, between(at, end)], start: 0, end }), end, closed: isAfterSum(formula.result) };
   },
 };

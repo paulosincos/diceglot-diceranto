@@ -66,3 +66,4 @@ Each decision has an id, `DT<n>`, that is never used again. Changing one is a ne
 | DT60 | diceglot is a peer dependency, and only `src/notation.ts` imports it | The program and the notation have to use the same engine; the reader and the roller stay independent of it |
 | DT61 | A saved formula with a table, or of another notation, is rolled by the engine, and gives totals with their dice | A function of the engine reaches only the tables and the names that are in its formula |
 | DT62 | `engine.check` gives only the errors that are there with any names | It does not have the names, and the checker says nothing about what it does not know (DT52) |
+| DT63 | For diceglot, a formula whose last operation is done after a sum takes nothing beside it without parentheses | In a list of parts, `1d20 vs 15` and `1d4` were read as `1d20 vs 15+1d4`, and `1d4` and `3 # 1d6` as `(1d4+3) # 1d6`: another formula, with no error |

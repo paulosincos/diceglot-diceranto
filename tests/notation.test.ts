@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createEngine, DiceError, random, rpgdiceroller } from 'diceglot';
-import type { DiceConfig, Outcome } from 'diceglot';
+import type { DiceConfig, Outcome, RollPart } from 'diceglot';
 import { diceranto, ERROR_CODES, roll as rollAlone } from '../src/index.ts';
 // @ts-expect-error A module of plain JavaScript.
 import { inColumn } from './tables.mjs';
@@ -33,10 +33,10 @@ const engineWith = (options: Partial<DiceConfig> = {}) =>
 const engine = engineWith();
 
 /** Rolls with these faces, that have to be all used. */
-function rollWith(formula: string, faces: readonly number[], options: Partial<DiceConfig> = {}): Outcome {
+function rollWith(formula: string | readonly RollPart[], faces: readonly number[], options: Partial<DiceConfig> = {}): Outcome {
   let at = 0;
-  const result = engineWith(options).roll(formula, { rollDice: (dice) => dice.map(() => faces[at++]!) });
-  assert.equal(at, faces.length, `\`${formula}\` used ${at} dice`);
+  const result = engineWith(options).roll(formula as string, { rollDice: (dice) => dice.map(() => faces[at++]!) });
+  assert.equal(at, faces.length, `\`${JSON.stringify(formula)}\` used ${at} dice`);
   return result;
 }
 const plain = (value: Outcome['value']): unknown => (value.kind === 'number' ? value.value : value.kind === 'text' ? value.text : value.items);
@@ -150,6 +150,53 @@ test('a number of the program that changes keeps the dice', () => {
   const again = engine.roll(engine.edit(first), { ...values(4), random: () => assert.fail('a die was thrown') });
   assert.equal(again.total, first.total! + 3);
   assert.deepEqual(shown(again), shown(first));
+});
+
+test('a part that is added keeps the dice before it, and is never a piece of the other part', () => {
+  const add = (formula: string, part: string, faces: readonly number[]): Outcome => {
+    const first = engine.roll(formula, { random: () => 0.5 });
+    return rollWith([...engine.edit(first), { op: '+', text: part }], faces);
+  };
+  const more = add('4d6kh3 + str', '1d4', [3]);
+  assert.equal(more.total, 12 + 3 + 3);
+  assert.deepEqual(more.dice.map(({ reused }) => reused), [true, true, true, true, false]);
+  assert.deepEqual(add('other', '1d4', [3]).dice.map(({ reused }) => reused), [true, true, false]);
+  // With a table, all of it is thrown again. The row takes a random number.
+  const tables = engineWith({ table: () => ({ pick: (next) => (next(), { text: '1d4' }) }) });
+  const loot = tables.edit(tables.roll('2d6 + [[Loot]]'));
+  assert.deepEqual(tables.roll([...loot, { op: '+', text: '1d4' }]).dice.map(({ reused }) => reused), [false, false, false, false]);
+  assert.deepEqual(tables.roll(loot).dice.map(({ reused }) => reused), [true, true, true]);
+  const lines = add('3 # 1d6', '1d4', [1, 2, 3]);
+  assert.equal(lines.formula, '(3 # 1d6)+1d4');
+  assert.deepEqual(valuesOf(lines), [5, 6, 7]);
+  const joined = (...texts: string[]): string => engine.roll(texts.map((text) => ({ op: '+' as const, text }))).formula;
+  assert.equal(joined('1d4', '3 # 1d6'), '1d4+(3 # 1d6)');
+  for (const closed of ['1d20 > 10', '1 > 0 ? 5 : 1', 'str ?? 1', 'not 1', '1 or 0', '1d6 in 2..5', '1..3', '1d6 switch { 1: 1, else: 5 }', '-2 + 1d6 > 3']) {
+    assert.equal(joined(closed, '1'), `(${closed})+1`);
+    assert.equal(joined('1', closed), `1+(${closed})`);
+  }
+  for (const open of ['2 * 3 - 1', '2 ^ 2 / 4 % 3', '-1d6', 'atk', '[1d6, 2d6]', 'x = 1d6; x']) assert.equal(joined(open, '1'), `${open}+1`);
+  const check = engine.tryRoll([{ op: '+', text: '1d20 + 5 vs 15' }, { op: '+', text: '1d4' }]);
+  assert.ok(!check.ok && check.error.code === 'diceranto/checkAsNumber');
+  // Alone, it is as it was written.
+  const [part] = engine.edit(rollWith('-2 + 1d20 vs 15', [18]));
+  const again = engine.roll([part!], { random: () => assert.fail('a die was thrown') });
+  assert.deepEqual([again.total, again.notes[0]!.code], [16, 'diceranto/checkPassed']);
+});
+
+test('preview does not say how many dice a name of the program gives', () => {
+  const parts = engine.edit(engine.roll('3d6 + str', { random: () => 0.5 }));
+  assert.deepEqual(engine.preview(parts).map(({ dice, unknown }) => [dice.map(({ state }) => state), unknown]), [[['kept', 'kept', 'kept'], false]]);
+  assert.equal(engine.preview([{ op: '+', text: '(rank)d6' }])[0]!.unknown, true);
+});
+
+test('a long chain of saved formulas is not one that is inside itself', () => {
+  const chain = (last: string, length: number) => (name: string) => (Number(name.slice(1)) < length ? own(`a${Number(name.slice(1)) + 1} + 1`) : own(last));
+  // The roller rolls these, and the engine the ones that end in a table.
+  assert.equal(engineWith({ resolve: chain('1d6', 15) }).roll('a1', { random: () => 0.5 }).total, 18);
+  assert.equal(engineWith({ resolve: chain('[[Text]]', 15) }).tryRoll('a1').ok, false);
+  assert.equal(errorOf('a1', { resolve: chain('[[Text]]', 15) }).code, 'namesTooDeep');
+  assert.equal(errorOf('loop', { resolve: () => own('loop + [[Text]]') }).code, 'selfRef');
 });
 
 test('the average is the one of `.avg`', () => {

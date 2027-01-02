@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- `diceranto`: the notation for the engine of [diceglot](https://github.com/paulosincos/diceglot), as in `createEngine({ notation: diceranto })`. diceglot 2.6.0 or later is now a peer dependency.
+- `diceranto`: the notation for the engine of [diceglot](https://github.com/paulosincos/diceglot), as in `createEngine({ notation: diceranto })`. diceglot 2.7.0 or later is now a peer dependency. In a list of parts, a part such as `1d20 vs 15` or `3 # 1d6` is put in parentheses, so the one beside it never goes in its target or in its count.
 - In `roll`, a program can roll a table or a saved formula by itself, with `roll`; `throwDice` receives the numbers of the faces; `average` gives the mean; and each fall of a die has its `number`.
 - `roll`: rolls the core of the notation, with random numbers or with dice that are given, and with the names and tables of a program. The functions after the core have the error `functionNotHere`.
 - The specification says how a random number becomes a face, where the new dice of an explosion go, and which values keep their dice. It has limits for the faces of a die, for a text that a formula makes, and for the depth of a calculation.
