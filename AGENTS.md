@@ -6,6 +6,7 @@ Rules for coding agents and for people.
 
 - `spec/`: the specification of the notation. It is the source of truth, and the code follows it.
 - `docs/decisions.md` (`DT<n>`): why things are as they are.
+- `docs/on-pause.md`: the project is on pause. It says what is done, what is left, and what the notation needs from the engine. Read it before you go on.
 - `docs/reader.md`: the design of the code.
 - `src/reader.ts`: reads the text, and gives the tree and the errors of the grammar. `src/checker.ts`: the errors by the meaning. `src/roller.ts`: rolls, and [its page](docs/roller.md) says what the other files do. `src/functions.ts`: the list of functions. `src/messages.ts`: the codes and their English texts.
 - `tests/`: they run the grammar of `spec/grammar.md` on every example of the specification, and compare the reader with it.

@@ -12,6 +12,8 @@ atk = 3 # 1d20 + 5; atk >= 15 ? 2d6 + 3 : 0    three attacks, and the damage of 
 
 The simple roll is short and in one line. The same parts make the long one, with variables, functions, conditions and blocks.
 
+**On pause** since 2027-01-02, until the next major version of diceglot. [On pause](docs/on-pause.md) says what is done and what is left.
+
 **Status: alpha.** The specification is written, and this package reads formulas, explains their errors and rolls [the core](spec/functions.md#the-core) of the notation. Until 1.0.0 any version can change it. Do not save formulas that have to last. [Opinions](https://github.com/paulosincos/diceglot-diceranto/issues) are what this version is for.
 
 ```sh
@@ -76,6 +78,8 @@ It is also a site, with the menu and the grammar with links: [paulosincos.github
 - [The design of the roller](docs/roller.md): what it asks from outside, and its parts.
 
 ## Roadmap
+
+The project is [on pause](docs/on-pause.md). When it goes on:
 
 1. The notation for [diceglot](https://github.com/paulosincos/diceglot), a dice engine for JavaScript and TypeScript, that runs this roller.
 2. Help for editors: completion, and what a call takes, with a first adapter.
